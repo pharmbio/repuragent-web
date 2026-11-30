@@ -10,7 +10,7 @@ import httpx
 import pandas as pd
 import pybel
 import requests
-from chembl_webresource_client.new_client import new_client
+from backend.utils.chembl_client import new_client  # lazy: no network at import
 from langchain_core.tools import tool
 from pybel.dsl import Abundance, BiologicalProcess
 from backend.utils.cancellation import cancellable_tqdm as tqdm  # every tqdm loop is a Stop checkpoint
