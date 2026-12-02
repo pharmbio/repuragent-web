@@ -9,7 +9,7 @@ Note the asymmetry that this creates and that has bitten before: **graph nodes
 read the scope from graph state, tools read it from contextvars.** When the two
 disagree the plan file is written in one place and looked for in another, so the
 coroutine driving a run must pin the scope into an explicit `contextvars.Context`
-(see `app/run_controller.py::build_conversation_context`) rather than merely
+(see `app/web/runs.py::build_conversation_context`) rather than merely
 setting it inside a generator.
 '''
 

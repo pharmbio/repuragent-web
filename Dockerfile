@@ -1,4 +1,5 @@
-# Repuragent Docker Container
+# Repuragent: one image serves the API, the web pages and the agents.
+# The database is reached through DATABASE_URL; nothing else runs beside it.
 FROM python:3.13-slim
 
 # Set environment variables
@@ -6,8 +7,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DEBIAN_FRONTEND=noninteractive \
     JAVA_HOME=/usr/lib/jvm/default-java \
-    GRADIO_SERVER_NAME="0.0.0.0" \
-    GRADIO_SERVER_PORT=7860
+    SERVER_HOST="0.0.0.0" \
+    SERVER_PORT=7860
 
 ENV USER=repuragent
 ENV HOME=/home/$USER
@@ -77,8 +78,11 @@ RUN chown -R $USER:$USER $HOME
 # Create a single volume mount for all persistent artifacts
 VOLUME ["/home/repuragent/app/persistence"]
 
-# Expose Gradio port
+# One port: the web pages, the JSON/event API and the case-study files
 EXPOSE 7860
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS http://localhost:${SERVER_PORT}/health || exit 1
 
 # Default command
 USER $USER

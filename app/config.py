@@ -49,9 +49,6 @@ def _float_env(name: str, default: float) -> float:
         return default
 
 
-# Gradio pings its analytics endpoint on startup. This deployment handles
-# unpublished research data, so telemetry is off unless a deployment opts in.
-os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 # Silences the tokenizers fork warning that HuggingFace emits under uvicorn.
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
@@ -135,10 +132,15 @@ RECURSION_LIMIT = _int_env("RECURSION_LIMIT", 250)
 
 # --- Server -------------------------------------------------------------------
 
-GRADIO_SERVER_NAME = os.environ.get("GRADIO_SERVER_NAME", "0.0.0.0")
-GRADIO_SERVER_PORT = _int_env("GRADIO_SERVER_PORT", 7860)
-UI_QUEUE_MAX_SIZE = _int_env("UI_QUEUE_MAX_SIZE", 128)
-UI_CONCURRENCY_LIMIT = _int_env("UI_CONCURRENCY_LIMIT", 8)
+# `GRADIO_SERVER_*` are read as fallbacks so an existing deployment's environment keeps
+# working after the Gradio UI was replaced.
+SERVER_HOST = os.environ.get("SERVER_HOST") or os.environ.get("GRADIO_SERVER_NAME", "0.0.0.0")
+SERVER_PORT = _int_env("SERVER_PORT", _int_env("GRADIO_SERVER_PORT", 7860))
+# Force the Secure attribute on the session cookie. It is also set automatically when
+# the request arrives over https or behind a proxy sending X-Forwarded-Proto: https.
+COOKIE_SECURE = _bool_env("COOKIE_SECURE", False)
+MAX_UPLOAD_MB = _int_env("MAX_UPLOAD_MB", 200)
+CASE_STUDIES_ROOT = Path(os.environ.get("CASE_STUDIES_ROOT", REPO_ROOT / "case_studies")).resolve()
 FILE_LIST_REFRESH_INTERVAL_SECONDS = _float_env("FILE_LIST_REFRESH_INTERVAL_SECONDS", 1.0)
 
 POSTGRES_POOL_MIN_SIZE = _int_env("POSTGRES_POOL_MIN_SIZE", 2)
@@ -148,8 +150,8 @@ POSTGRES_POOL_TIMEOUT = _int_env("POSTGRES_POOL_TIMEOUT", 30)
 # --- Authentication -----------------------------------------------------------
 
 # Sessions are opaque tokens in Postgres rather than JWTs, so there is no signing
-# secret or cookie policy to configure. AUTH_JWT_SECRET is kept only because it seeds
-# the download-link key for deployments that already set it.
+# secret or cookie policy to configure. AUTH_JWT_SECRET is kept only so
+# deployments that already set it do not break.
 AUTH_JWT_SECRET = os.environ.get("AUTH_JWT_SECRET", "changeme-secret")
 AUTH_REFRESH_EXPIRES_DAYS = _int_env("AUTH_REFRESH_EXPIRES_DAYS", 7)
 AUTH_PEPPER = os.environ.get("AUTH_PEPPER", "")
@@ -166,45 +168,8 @@ RETENTION_INTERVAL_SECONDS = _int_env("RETENTION_INTERVAL_SECONDS", 1800)
 
 DEFAULT_CONVERSATION_TITLE = os.environ.get("DEFAULT_CONVERSATION_TITLE", "New conversation")
 
-
-def _download_token_secret() -> bytes:
-    '''Key that signs download links.
-
-    An explicit `FILE_DOWNLOAD_SECRET` wins. Otherwise it is derived from
-    `AUTH_JWT_SECRET`/`AUTH_PEPPER` so every worker of a multi-process
-    deployment agrees without extra configuration. With none of them set it is
-    random per process: links then stop working across a restart, which is
-    harmless because they expire in minutes, and is far better than the constant
-    fallback string this used to have.
-
-    Returns:
-    ----------
-    secret (bytes): the key download links are signed with, from the environment or generated per process.
-    '''
-
-    configured = os.environ.get("FILE_DOWNLOAD_SECRET")
-    if configured:
-        return configured.encode("utf-8")
-    seed = AUTH_PEPPER or (AUTH_JWT_SECRET if AUTH_JWT_SECRET != "changeme-secret" else "")
-    if seed:
-        return hashlib.sha256(f"repuragent-download:{seed}".encode("utf-8")).digest()
-    logger.warning(
-        "No FILE_DOWNLOAD_SECRET, AUTH_PEPPER or AUTH_JWT_SECRET set; signing "
-        "download links with a per-process key. Existing links stop working on restart."
-    )
-    return secrets.token_bytes(32)
-
-
-DOWNLOAD_TOKEN_SECRET = _download_token_secret()
-# A link is minted inside a time bucket rather than at the exact second, so an
-# unchanged file list re-renders to byte-identical markup and the sidebar can be
-# skipped instead of replaced. The TTL is sized so quantisation cannot shorten a
-# link below its former fixed lifetime (TTL - BUCKET = 600 s).
-DOWNLOAD_TOKEN_BUCKET_SECONDS = _int_env("DOWNLOAD_TOKEN_BUCKET_SECONDS", 300)
-DOWNLOAD_TTL_SECONDS = _int_env("FILE_DOWNLOAD_TOKEN_TTL_SECONDS", 900)
-
 # --- Streaming ----------------------------------------------------------------
-# Tokens are coalesced before reaching Gradio: one UI update per token would
+# Tokens are coalesced before reaching the browser: one UI update per token would
 # re-render the whole timeline hundreds of times a second.
 
 STREAM_TOKENS = _bool_env("STREAM_TOKENS", True)
@@ -268,13 +233,18 @@ READ_FILES_PREVIEW_TAIL_LINES = _int_env("READ_FILES_PREVIEW_TAIL_LINES", 10)
 
 # Literature. `literature_search_litsense` is one ranked-passage request and
 # returns in seconds; `literature_search_librarian` is a whole retrieval pipeline
-# — a planning call, up to seven Europe PMC searches, a full-text fetch per
-# candidate paper and a batched relevance pass — and takes minutes. Its cost is
-# fixed by that pipeline, so the limit below only bounds how much of the result
-# reaches the transcript, not how long the call takes.
-LIBRARIAN_MAX_RESULTS = _int_env("LIBRARIAN_MAX_RESULTS", 10)
-# Fetching and BM25-ranking each candidate's full text is what the accuracy comes
-# from; turning it off falls back to abstract-only passages and is much faster.
+# — a planning call, seven Europe PMC searches, a full-text fetch per returned
+# paper and a batched relevance pass — and takes minutes.
+#
+# There is no result cap here on purpose. How many papers come back is the
+# relevance judge's decision, taken after reading the evidence, and a number set
+# in this file would be a guess made before it. The pipeline's own knobs —
+# sub-query count, page size, judge batch size — live in
+# `backend/librarian/librarian/config.toml`, shipped with the values upstream
+# measured its reported accuracy with.
+#
+# Fetching and BM25-ranking each paper's full text is what that accuracy comes
+# from; turning it off falls back to abstract-only paragraphs and is much faster.
 LIBRARIAN_FULL_TEXT = _bool_env("LIBRARIAN_FULL_TEXT", True)
 
 # CPSign (Java) ADMET models.

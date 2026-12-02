@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Repuragent</title>
+<meta name="description" content="Sign in to Repuragent, a multi-agent system for drug repurposing.">
+<link rel="icon" href="/static/img/logo.png" type="image/png">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<header class="site-nav">
+  <a class="brand" href="/"><img src="/static/img/logo.png" alt=""><span>Repuragent</span></a>
+  <span class="nav-spacer"></span>
+  <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+  <nav class="nav-links" id="nav-links" aria-label="Main">
+    <a href="/workspace">WORKSPACE</a>
+    <a href="/case-study">CASE STUDY</a>
+    <a href="/resources">RESOURCES</a>
+    <a href="https://github.com/pharmbio/repuragent" target="_blank" rel="noopener noreferrer">GITHUB</a>
+  </nav>
+</header>
+<main class="login-page">
+  <section class="login-hero">
+    <div>
+      <h1>Drug repurposing, planned with you and run by agents.</h1>
+      <p>Repuragent proposes a workflow for your question. Nothing runs until you approve it. Specialist agents then work through literature, knowledge graphs and ADMET models, and a report agent writes up what they found and what they could not.</p>
+    </div>
+    <ol>
+      <li><b>Plan.</b> A planning agent drafts the steps and which agent does each.</li>
+      <li><b>Approve.</b> You edit the plan, or approve it with conditions such as “phase 3 or later only”.</li>
+      <li><b>Execute.</b> A supervisor delegates to research, prediction and data agents and records progress step by step.</li>
+      <li><b>Report.</b> One document with the answer, the evidence and the open issues.</li>
+    </ol>
+    <div class="partners" aria-label="Partners">
+      <a href="https://www.uu.se/en/" target="_blank" rel="noopener noreferrer"><img src="/static/img/uu_logo.png" alt="Uppsala University"></a>
+      <a href="https://www.remedi4all.org/" target="_blank" rel="noopener noreferrer"><img src="/static/img/remedi4all_logo.png" alt="REMEDi4ALL"></a>
+      <a href="https://www.itmp.fraunhofer.de/en.html" target="_blank" rel="noopener noreferrer"><img src="/static/img/ITMP_logo.png" alt="Fraunhofer ITMP"></a>
+      <a href="https://ki.se/en" target="_blank" rel="noopener noreferrer"><img src="/static/img/KI_logo.png" alt="Karolinska Institutet"></a>
+      <a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer"><img src="/static/img/serve_logo.png" alt="SciLifeLab Serve"></a>
+    </div>
+  </section>
+  <section class="login-form-wrap">
+    <div class="login-form">
+      <h2 id="form-title">Sign in</h2>
+      <p class="sub" id="form-sub">Your runs and files are private to your account.</p>
+      <div class="tabs-inline" role="tablist">
+        <button type="button" role="tab" id="tab-login" aria-selected="true" data-mode="login">Sign in</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" data-mode="register">Create account</button>
+      </div>
+      <form id="auth-form" novalidate>
+        <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" required></div>
+        <div class="field" id="password-field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+        <div class="field" id="confirm-field" hidden><label for="confirm">Repeat password</label><input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password"><span class="hint" id="password-hint"></span></div>
+        <p class="form-message" id="form-message" role="alert"></p>
+        <button class="btn btn-primary btn-block" id="submit" type="submit">Sign in</button>
+        <p style="margin-top:var(--space-4)"><button class="link-button" type="button" id="forgot-toggle">Forgot your password?</button></p>
+      </form>
+      <p class="hint" style="margin-top:var(--space-5)">Read how it works before signing in: <a href="/case-study">case studies</a> and <a href="/resources">resources</a> are public.</p>
+    </div>
+  </section>
+</main>
+<script src="/static/js/common.js"></script>
+<script src="/static/js/login.js"></script>
+</body>
+</html>

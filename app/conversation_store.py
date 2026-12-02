@@ -57,6 +57,28 @@ async def load_threads(user_id: str) -> List[ConversationMeta]:
     return [_row_to_meta(row, user_id) for row in rows]
 
 
+async def owns_thread(user_id: str, thread_id: str) -> bool:
+    '''Whether this user has a conversation with this id.
+
+    Every per-conversation route asks this first, so an id taken from the URL is never
+    trusted: the thread id carries its owner as a prefix, but the row is what grants it.
+
+    Parameters:
+    ---------
+    user_id (str): the signed-in user.
+    thread_id (str): the conversation id from the request.
+
+    Returns:
+    ----------
+    owned (boolean): True when the row exists and belongs to that user.
+    '''
+
+    if not thread_id.startswith(f"{user_id}:"):
+        return False
+    await _repo.ensure_schema()
+    return bool(await _repo.get_thread(_to_uuid(user_id), thread_id))
+
+
 async def create_thread(user_id: str, title: Optional[str] = None) -> ConversationMeta:
     await _repo.ensure_schema()
     resolved_title = (title or DEFAULT_CONVERSATION_TITLE).strip() or DEFAULT_CONVERSATION_TITLE
@@ -110,6 +132,7 @@ async def save_timeline(user_id: str, thread_id: str, timeline: Dict[str, Any]) 
 
 __all__ = [
     "create_thread",
+    "owns_thread",
     "delete_thread",
     "load_threads",
     "load_timeline",

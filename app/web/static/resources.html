@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resources · Repuragent</title>
+<meta name="description" content="How Repuragent works, how to ask it for things, and where the code and documentation live.">
+<link rel="icon" href="/static/img/logo.png" type="image/png">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<header class="site-nav">
+  <a class="brand" href="/"><img src="/static/img/logo.png" alt=""><span>Repuragent</span></a>
+  <span class="nav-spacer"></span>
+  <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+  <nav class="nav-links" id="nav-links" aria-label="Main">
+    <a href="/workspace">WORKSPACE</a>
+    <a href="/case-study">CASE STUDY</a>
+    <a href="/resources" aria-current="page">RESOURCES</a>
+    <a href="https://github.com/pharmbio/repuragent" target="_blank" rel="noopener noreferrer">GITHUB</a>
+  </nav>
+</header>
+<section class="hero-band">
+  <h1>How Repuragent works and how to get good results from it.</h1>
+  <p>A short guide for people running their first task, followed by the pieces behind it: the agents, the memory, the models and where the code lives.</p>
+</section>
+<main class="page">
+  <div class="doc-layout">
+    <nav class="toc" aria-label="On this page">
+      <a href="#start">First task</a>
+      <a href="#prompts">Writing a request</a>
+      <a href="#approval">Approving a plan</a>
+      <a href="#files">Files and retention</a>
+      <a href="#admet">Reading ADMET output</a>
+      <a href="#agents">The agents</a>
+      <a href="#memory">Memory</a>
+      <a href="#links">Code and docs</a>
+    </nav>
+    <article class="doc">
+      <h2 id="start">Your first task</h2>
+      <ol class="steps">
+        <li><div><b>Open the workspace and choose New task.</b> Each task is its own conversation with its own files. Your runs are listed on the left and are visible only to you.</div></li>
+        <li><div><b>Describe what you want to know.</b> Upload tables first if the task uses your own data (Files tab). Then send the request.</div></li>
+        <li><div><b>Read the plan.</b> For a multi-step question the planning agent replies with a numbered breakdown and which agent does each step. Nothing runs yet.</div></li>
+        <li><div><b>Approve, or ask for changes.</b> Once you approve, the Summary tab shows the plan as a checklist and updates as each step finishes.</div></li>
+        <li><div><b>Read the report.</b> It is in the Detail trace tab, under the headings Answer, Evidence and Open issues. Every file the run made is in the Files tab.</div></li>
+      </ol>
+
+      <h2 id="prompts">Writing a request</h2>
+      <p>The planner works from your first message, so put the decisions in it.</p>
+      <ul>
+        <li>Name the disease or target, and what a good answer looks like: a ranked list, a yes or no, a table to give to a wet lab.</li>
+        <li>State filters and limits you care about, for example clinical phase, approved drugs only, or the top 20.</li>
+        <li>Say which uploaded file holds what. The agents get the file paths, but not what a column means.</li>
+        <li>Ask one literature question at a time. The evidence search reads full texts and can take minutes.</li>
+        <li>For a follow-up that depends on the previous result (“now rank those by hERG risk”), write it in the same conversation.</li>
+      </ul>
+
+      <h2 id="approval">Approving a plan</h2>
+      <p>You can approve the plan as it stands, or write what should change and send it. The planner revises and brings it back. You can also approve with conditions, for example <em>go ahead, but only drugs in phase 3 or later</em>. Conditions are recorded with the plan and apply to the matching steps.</p>
+      <p>Stop ends a run at the next safe point and leaves a note in the conversation. Work already finished is kept, and your next message continues from there.</p>
+
+      <h2 id="files">Files and retention</h2>
+      <p>Uploads and generated files belong to the conversation that made them. Download any file from the Files tab. CSV, TSV and XLSX files preview as tables (first 100 rows), images and text files preview inline.</p>
+      <p>This is a shared deployment, so files are removed once they pass the retention window set by the operator (two days by default). Download what you need to keep.</p>
+
+      <h2 id="admet">Reading ADMET output</h2>
+      <p>The ADMET classifiers are conformal. Each prediction is a set of plausible labels at the configured confidence, written as a number:</p>
+      <table>
+        <thead><tr><th>Value</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">0</td><td>Only label 0 is plausible.</td></tr>
+          <tr><td class="mono">1</td><td>Only label 1 is plausible.</td></tr>
+          <tr><td class="mono">0.5</td><td>Both labels are plausible. The model abstains. This is not a 50% probability and should not be averaged.</td></tr>
+        </tbody>
+      </table>
+      <p>The solubility regressor returns a point estimate with a prediction interval. The interval is part of the answer. The prediction tool silently skips structures it cannot featurise, small fragments especially, so the agent compares row counts and warns when compounds are missing. Join results on <code>smiles</code>, not on row order.</p>
+
+      <h2 id="agents">The agents</h2>
+      <table>
+        <thead><tr><th>Agent</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Planning</td><td>Breaks the request into steps, using SOPs, literature and precedent from earlier successful runs.</td></tr>
+          <tr><td>Supervisor</td><td>Writes a brief for each step, delegates it, checks what comes back and records progress in <code>plan.md</code>.</td></tr>
+          <tr><td>Research</td><td>Literature search, SOP retrieval, disease identifier lookup, and knowledge graphs from OpenTargets, ChEMBL, UniProt, Reactome, KEGG and GWAS data.</td></tr>
+          <tr><td>Prediction</td><td>Pre-trained CPSign ADMET models: CYP inhibition, hERG, Ames, P-gp, PAMPA, BBB, solubility and lipophilicity.</td></tr>
+          <tr><td>Data</td><td>Inspects uploads, merges tables, scores and ranks candidates, runs statistics and draws figures.</td></tr>
+          <tr><td>Report</td><td>Writes the final answer and ties each claim to the evidence the run produced.</td></tr>
+        </tbody>
+      </table>
+      <figure>
+        <img src="/static/img/agent_architecture.png" alt="Diagram of the planning, supervisor, specialist and report agents" width="520">
+        <figcaption>Architecture of the agent system.</figcaption>
+      </figure>
+      <p>Specialists see only the brief the supervisor wrote for them, not the whole conversation. That keeps each one focused, and it means a vague instruction from the supervisor shows up as a vague result, which is why the brief names the input files and what each one contains.</p>
+
+      <h2 id="memory">Memory</h2>
+      <ul>
+        <li><b>Plan file.</b> The supervisor keeps progress in <code>plan.md</code> in the conversation’s output folder. The Summary tab reads that file, so it cannot disagree with what happened, and a follow-up can read the work log.</li>
+        <li><b>Episodic memory.</b> Choose Remember this plan in the sidebar to record how a successful task was broken down. The planner retrieves it as precedent for similar requests. It is manual, because only you know whether a run went well.</li>
+        <li><b>SOP index.</b> A prebuilt search over the REMEDi4ALL standard operating procedures, combining exact-phrase and meaning-based retrieval.</li>
+        <li><b>Conversation state.</b> Stored in the database, so a conversation survives a restart and a plan can wait at its approval gate for as long as you need.</li>
+      </ul>
+
+      <h2 id="links">Code and documentation</h2>
+      <ul>
+        <li><a href="https://github.com/pharmbio/repuragent" target="_blank" rel="noopener noreferrer">Repuragent on GitHub</a>: the single-user version you can run on your own machine, with all data staying local.</li>
+        <li><a href="https://repuragent.readthedocs.io/" target="_blank" rel="noopener noreferrer">Documentation</a>: installation, architecture and tool reference.</li>
+        <li><a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer">SciLifeLab Serve</a>: the platform hosting this instance.</li>
+        <li><a href="https://www.remedi4all.org/" target="_blank" rel="noopener noreferrer">REMEDi4ALL</a>: the European drug repurposing project behind the SOPs.</li>
+        <li><a href="/case-study">Case studies</a>: three archived runs with transcripts and files.</li>
+      </ul>
+    </article>
+  </div>
+</main>
+<script src="/static/js/common.js"></script>
+</body>
+</html>

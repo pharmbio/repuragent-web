@@ -5,7 +5,7 @@ JWT. That is deliberate: a row can be revoked immediately, which a self-containe
 token cannot, and there is no signing key to keep in step across workers.
 
 The JWT encode/decode and cookie helpers this replaced were never called by anything
-that survived — the token has always been held in the Gradio session and validated
+that survived — the token has always been held by the browser and validated
 against the database on use.
 '''
 

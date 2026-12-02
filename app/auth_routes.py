@@ -1,8 +1,8 @@
 '''Email verification and password reset, as plain HTTP pages.
 
-These are the two flows that cannot live inside Gradio: the user arrives from a link
-in an email, with no session and no websocket. They are served as standalone HTML
-from the same FastAPI app the UI is mounted on.
+These are the two flows that cannot live behind the sign-in: the user arrives from a link
+in an email, with no session. They are served as standalone HTML by the same
+FastAPI app as the rest of the site, in the same theme.
 '''
 
 from __future__ import annotations
@@ -18,43 +18,21 @@ from backend.auth.service import AuthService
 AUTH_ROUTER = APIRouter()
 _auth_service = AuthService()
 
-_PAGE_CSS = """
-    body {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-        background: #f7f9f8; color: #16211d; margin: 0;
-        display: flex; align-items: center; justify-content: center; min-height: 100vh;
-    }
-    .card {
-        background: #fff; border: 1px solid #d8e2dc; padding: 2rem 2.25rem;
-        max-width: 28rem; width: 100%;
-    }
-    h1 { font-size: 1.15rem; margin: 0 0 0.75rem; }
-    p { line-height: 1.55; margin: 0 0 1rem; }
-    label { display: block; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
-            letter-spacing: 0.04em; color: #5c6b64; margin: 0.9rem 0 0.3rem; }
-    input { width: 100%; padding: 0.6rem 0.7rem; border: 1px solid #b9c9c1; font-size: 1rem; }
-    button { margin-top: 1.2rem; width: 100%; padding: 0.7rem; border: 0;
-             background: #1f5c55; color: #f6fbf8; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
-    button:hover { background: #3f7f6e; }
-    .ok { color: #2f8f4e; font-weight: 600; }
-    .bad { color: #b3382b; font-weight: 600; }
-    a { color: #1f5c55; }
-"""
-
-
 def _page(title: str, body: str, *, status: int = 200) -> HTMLResponse:
     return HTMLResponse(
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
         f"<title>{escape(title)} · {escape(APP_TITLE)}</title>"
-        f"<style>{_PAGE_CSS}</style></head>"
-        f"<body><main class='card'><h1>{escape(title)}</h1>{body}</main></body></html>",
+        "<link rel='stylesheet' href='/static/css/app.css'></head><body>"
+        "<header class='site-nav'><a class='brand' href='/'>"
+        f"<img src='/static/img/logo.png' alt=''><span>{escape(APP_TITLE)}</span></a></header>"
+        f"<main class='auth-card'><h1>{escape(title)}</h1>{body}</main></body></html>",
         status_code=status,
     )
 
 
 def _message_page(title: str, message: str, *, ok: bool = True, status: int = 200) -> HTMLResponse:
-    css_class = "ok" if ok else "bad"
+    css_class = "form-message-ok" if ok else "form-message-bad"
     return _page(
         title,
         f"<p class='{css_class}'>{escape(message)}</p><p><a href='/'>Return to {escape(APP_TITLE)}</a></p>",
@@ -63,7 +41,7 @@ def _message_page(title: str, message: str, *, ok: bool = True, status: int = 20
 
 
 def _reset_form(token: str, message: str = "", *, ok: bool = False) -> HTMLResponse:
-    notice = f"<p class='{'ok' if ok else 'bad'}'>{escape(message)}</p>" if message else ""
+    notice = f"<p class='{'form-message-ok' if ok else 'form-message-bad'}'>{escape(message)}</p>" if message else ""
     if ok and not token:
         # Password changed: offering the form again would invite a second attempt
         # with a token that has already been consumed.
@@ -74,11 +52,11 @@ def _reset_form(token: str, message: str = "", *, ok: bool = False) -> HTMLRespo
         + f"<p>Pick a password of at least {PASSWORD_MIN_LENGTH} characters, with both letters and numbers.</p>"
         + "<form method='post' action='/reset-password'>"
         + f"<input type='hidden' name='token' value='{escape(token, quote=True)}' />"
-        + "<label for='password'>New password</label>"
-        + "<input id='password' name='password' type='password' required autocomplete='new-password' />"
-        + "<label for='confirm'>Confirm password</label>"
-        + "<input id='confirm' name='confirm' type='password' required autocomplete='new-password' />"
-        + "<button type='submit'>Update password</button>"
+        + "<div class='field'><label for='password'>New password</label>"
+        + "<input class='input' id='password' name='password' type='password' required autocomplete='new-password' /></div>"
+        + "<div class='field'><label for='confirm'>Confirm password</label>"
+        + "<input class='input' id='confirm' name='confirm' type='password' required autocomplete='new-password' /></div>"
+        + "<button class='btn btn-primary btn-block' type='submit'>Update password</button>"
         + "</form>",
     )
 
