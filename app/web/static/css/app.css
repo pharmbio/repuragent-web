@@ -74,24 +74,19 @@ code, pre, kbd { font-family: var(--font-mono); font-size: 0.92em; }
 .chip[data-state="skipped"], .chip[data-state="pending"] { color: var(--ink-3); }
 
 /* ---- Login --------------------------------------------------------------- */
-.login-page { min-height: calc(100vh - var(--nav-h)); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
-.login-hero {
-  background: var(--gradient-brand); color: #fff; padding: var(--space-7) clamp(1.5rem, 5vw, 4.5rem);
-  display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-6);
-}
-.login-hero h1 { color: #fff; font-size: var(--fs-2xl); max-width: 22ch; margin-bottom: var(--space-4); }
-.login-hero p { max-width: 52ch; color: rgba(255,255,255,.9); }
-.login-hero ol { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); max-width: 52ch; counter-reset: s; }
-.login-hero li { counter-increment: s; padding-left: 2.2rem; position: relative; color: rgba(255,255,255,.92); }
-.login-hero li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 1.5rem; font-family: var(--font-mono); font-weight: 500; color: #fff; border-bottom: 1px solid rgba(255,255,255,.55); text-align: center; }
-.login-hero li b { color: #fff; }
-.partners { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
-.partners a { background: #fff; border-radius: var(--radius); padding: 6px 10px; display: inline-flex; }
-.partners img { height: 26px; width: auto; display: block; }
-.login-form-wrap { display: flex; align-items: center; justify-content: center; padding: var(--space-6) var(--space-5); background: var(--surface); }
-.login-form { width: 100%; max-width: 380px; }
+.login-page { min-height: calc(100vh - var(--nav-h)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-5); padding: var(--space-6) var(--space-5); }
+.login-hero { background: var(--gradient-brand); color: #fff; }
+.login-hero h1 { color: #fff; font-size: var(--fs-2xl); max-width: 26ch; text-align: center; text-wrap: balance; margin: 0; }
+.login-lede { color: rgba(255,255,255,.9); margin: calc(-1 * var(--space-2)) 0 0; text-align: center; }
+.login-form { width: 100%; max-width: 420px; background: var(--surface); color: var(--ink); border-radius: var(--radius); padding: var(--space-6); }
 .login-form h2 { font-size: var(--fs-xl); margin-bottom: var(--space-1); }
 .login-form .sub { color: var(--ink-3); margin-bottom: var(--space-5); }
+.login-foot { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); color: rgba(255,255,255,.85); font-size: var(--fs-sm); text-align: center; }
+.login-foot > p a { color: #fff; text-decoration: underline; }
+.login-foot .partners { max-width: 920px; }
+.partners { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); align-items: center; }
+.partners a { background: #fff; border-radius: var(--radius); padding: 8px 14px; display: inline-flex; align-items: center; }
+.partners img { height: 44px; width: auto; max-width: 150px; object-fit: contain; display: block; }
 .tabs-inline { display: flex; gap: var(--space-4); border-bottom: 1px solid var(--border); margin-bottom: var(--space-5); }
 .tabs-inline button { background: none; border: 0; padding: var(--space-2) 0; font-weight: 500; color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs-inline button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
@@ -298,8 +293,7 @@ code, pre, kbd { font-family: var(--font-mono); font-size: 0.92em; }
   .nav-links { display: none; position: absolute; top: var(--nav-h); left: 0; right: 0; background: var(--red-700); flex-direction: column; align-items: stretch; padding: var(--space-2) 0; }
   .nav-links[data-open="true"] { display: flex; }
   .nav-links a { border-left: 0; padding: var(--space-3) var(--space-5); }
-  .login-page { grid-template-columns: 1fr; }
-  .login-hero { gap: var(--space-5); }
+  .login-form { padding: var(--space-5); }
   .workspace { grid-template-columns: 1fr; position: relative; }
   .sidebar { position: absolute; z-index: 10; inset: 0 20% 0 0; transform: translateX(-100%); transition: transform 160ms ease; }
   .workspace[data-sidebar="open"] .sidebar { transform: none; }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in · Repuragent</title>
+<title>Sign in · RepurAgent</title>
 <meta name="description" content="Sign in to Repuragent, a multi-agent system for drug repurposing.">
 <link rel="icon" href="/static/img/logo.png" type="image/png">
 <link rel="stylesheet" href="/static/css/app.css">
@@ -20,45 +20,39 @@
     <a href="https://github.com/pharmbio/repuragent" target="_blank" rel="noopener noreferrer">GITHUB</a>
   </nav>
 </header>
-<main class="login-page">
-  <section class="login-hero">
-    <div>
-      <h1>Drug repurposing, planned with you and run by agents.</h1>
-      <p>Repuragent proposes a workflow for your question. Nothing runs until you approve it. Specialist agents then work through literature, knowledge graphs and ADMET models, and a report agent writes up what they found and what they could not.</p>
+<main class="login-page login-hero">
+  <h1>RepurAgent - AI Scientist for Drug Repurposing</h1>
+  <p class="login-lede">Repuragent proposes a workflow, you approve it, and specialist agents run it.</p>
+  <div class="login-form">
+    <h2 id="form-title">Sign in</h2>
+    <p class="sub" id="form-sub">Your runs and files are private to your account.</p>
+    <div class="tabs-inline" role="tablist">
+      <button type="button" role="tab" id="tab-login" aria-selected="true" data-mode="login">Sign in</button>
+      <button type="button" role="tab" id="tab-register" aria-selected="false" data-mode="register">Create account</button>
     </div>
-    <ol>
-      <li><b>Plan.</b> A planning agent drafts the steps and which agent does each.</li>
-      <li><b>Approve.</b> You edit the plan, or approve it with conditions such as “phase 3 or later only”.</li>
-      <li><b>Execute.</b> A supervisor delegates to research, prediction and data agents and records progress step by step.</li>
-      <li><b>Report.</b> One document with the answer, the evidence and the open issues.</li>
-    </ol>
+    <form id="auth-form" novalidate>
+      <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" required></div>
+      <div class="field" id="password-field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <div class="field" id="confirm-field" hidden><label for="confirm">Repeat password</label><input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password"><span class="hint" id="password-hint"></span></div>
+      <p class="form-message" id="form-message" role="alert"></p>
+      <button class="btn btn-primary btn-block" id="submit" type="submit">Sign in</button>
+      <p style="margin-top:var(--space-4)"><button class="link-button" type="button" id="forgot-toggle">Forgot your password?</button></p>
+    </form>
+  </div>
+  <footer class="login-foot">
     <div class="partners" aria-label="Partners">
       <a href="https://www.uu.se/en/" target="_blank" rel="noopener noreferrer"><img src="/static/img/uu_logo.png" alt="Uppsala University"></a>
       <a href="https://www.remedi4all.org/" target="_blank" rel="noopener noreferrer"><img src="/static/img/remedi4all_logo.png" alt="REMEDi4ALL"></a>
       <a href="https://www.itmp.fraunhofer.de/en.html" target="_blank" rel="noopener noreferrer"><img src="/static/img/ITMP_logo.png" alt="Fraunhofer ITMP"></a>
       <a href="https://ki.se/en" target="_blank" rel="noopener noreferrer"><img src="/static/img/KI_logo.png" alt="Karolinska Institutet"></a>
+      <a href="https://www.helsinki.fi/en/hilife-helsinki-institute-life-science/units/fimm" target="_blank" rel="noopener noreferrer"><img src="/static/img/FIMM_logo.png" alt="FIMM"></a>
+      <a href="https://eatris.eu/" target="_blank" rel="noopener noreferrer"><img src="/static/img/eatris_logo.png" alt="EATRIS"></a>
       <a href="https://serve.scilifelab.se/" target="_blank" rel="noopener noreferrer"><img src="/static/img/serve_logo.png" alt="SciLifeLab Serve"></a>
+      <a href="https://www.cbcs.se" target="_blank" rel="noopener noreferrer"><img src="/static/img/CBCS_logo.png" alt="Chemical Biology Consortium Sweden"></a>
+      <a href="https://research-and-innovation.ec.europa.eu/funding/funding-opportunities/funding-programmes-and-open-calls/horizon-europe_en" target="_blank" rel="noopener noreferrer"><img src="/static/img/EU_logo.png" alt="European Union"></a>
     </div>
-  </section>
-  <section class="login-form-wrap">
-    <div class="login-form">
-      <h2 id="form-title">Sign in</h2>
-      <p class="sub" id="form-sub">Your runs and files are private to your account.</p>
-      <div class="tabs-inline" role="tablist">
-        <button type="button" role="tab" id="tab-login" aria-selected="true" data-mode="login">Sign in</button>
-        <button type="button" role="tab" id="tab-register" aria-selected="false" data-mode="register">Create account</button>
-      </div>
-      <form id="auth-form" novalidate>
-        <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" required></div>
-        <div class="field" id="password-field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="current-password" required></div>
-        <div class="field" id="confirm-field" hidden><label for="confirm">Repeat password</label><input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password"><span class="hint" id="password-hint"></span></div>
-        <p class="form-message" id="form-message" role="alert"></p>
-        <button class="btn btn-primary btn-block" id="submit" type="submit">Sign in</button>
-        <p style="margin-top:var(--space-4)"><button class="link-button" type="button" id="forgot-toggle">Forgot your password?</button></p>
-      </form>
-      <p class="hint" style="margin-top:var(--space-5)">Read how it works before signing in: <a href="/case-study">case studies</a> and <a href="/resources">resources</a> are public.</p>
-    </div>
-  </section>
+    <p>Read how it works before signing in: <a href="/case-study">case studies</a> and <a href="/resources">resources</a> are public.</p>
+  </footer>
 </main>
 <script src="/static/js/common.js"></script>
 <script src="/static/js/login.js"></script>
