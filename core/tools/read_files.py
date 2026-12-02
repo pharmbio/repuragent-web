@@ -14,28 +14,18 @@ always returned verbatim, never previewed.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Optional
 
 from langchain_core.tools import tool
 
 from app.config import (
-    DATA_ROOT,
-    MEMORY_ROOT,
     READ_FILES_PREVIEW_HEAD_LINES,
     READ_FILES_PREVIEW_TAIL_LINES,
     READ_FILES_PREVIEW_THRESHOLD_CHARS,
-    REPO_ROOT,
-    RESULTS_ROOT,
 )
-from backend.utils.output_paths import (
-    ANONYMOUS_USER,
-    DEFAULT_CONVERSATION,
-    conversation_output_root,
-    get_current_conversation_id,
-    get_current_user_id,
-)
-from backend.utils.storage_paths import thread_data_root
+from backend.utils.scope_policy import build_policy
 
 # Formats whose content is record-structured or machine-generated. Reading one end
 # to end is almost never how the answer comes out of it.
@@ -62,79 +52,34 @@ _STRUCTURED_KINDS = {
 }
 
 
-def _scope() -> tuple[str, str]:
-    return (
-        get_current_user_id() or ANONYMOUS_USER,
-        get_current_conversation_id() or DEFAULT_CONVERSATION,
-    )
+def _resolve(file_path):
+    '''Find a file this conversation may read.
 
-
-def _is_relative_to(path: Path, root: Path) -> bool:
-    try:
-        path.resolve().relative_to(root.resolve())
-    except ValueError:
-        return False
-    return True
-
-
-def _assert_allowed(path: Path) -> None:
-    '''Repository files and this conversation's own files only.
-
-    The managed persistence roots are otherwise off limits, so one conversation
-    cannot read another's uploads or results by absolute path.
+    An absolute path must lie inside the conversation's uploads, outputs or read-only folders. A
+    bare name or relative path is looked for in the uploads, then the outputs, then the read-only
+    folders; it is never looked for in the repository, which holds `.env`.
 
     Parameters:
     ---------
-    path (Path): an already-resolved absolute path to check.
-    '''
-
-    resolved = path.resolve()
-    user_id, conversation_id = _scope()
-    data_root = thread_data_root(conversation_id, user_id=user_id, create=False).resolve()
-    output_root = conversation_output_root(conversation_id, user_id=user_id).resolve()
-
-    if _is_relative_to(resolved, data_root) or _is_relative_to(resolved, output_root):
-        return
-
-    if any(_is_relative_to(resolved, root) for root in (DATA_ROOT, RESULTS_ROOT, MEMORY_ROOT)):
-        raise PermissionError(
-            "Reading persisted data is limited to this conversation's uploads and outputs."
-        )
-
-    if not _is_relative_to(resolved, REPO_ROOT):
-        raise PermissionError(
-            "Reading is limited to repository files and this conversation's own files."
-        )
-
-
-def _resolve(file_path: str) -> Path:
-    '''Absolute, or relative to the repo, this conversation's uploads, or its outputs.
-
-    Parameters:
-    ---------
-    file_path (str): absolute, or relative to the repository, this conversation's uploads, or its outputs.
+    file_path (str): absolute, or relative to this conversation's uploads, outputs or read-only folders.
 
     Returns:
     ----------
-    path (Path): the resolved absolute path.
+    path (Path): the resolved absolute path, or a `ScopeViolation` when it is outside the scope.
     '''
 
-    candidate = Path(file_path).expanduser()
+    policy = build_policy()
+    candidate = Path(file_path)
     if candidate.is_absolute():
-        resolved = candidate.resolve(strict=True)
+        resolved = policy.require(candidate, 'read', event='read_files')
+        if not os.path.exists(resolved):
+            raise FileNotFoundError(file_path)
     else:
-        user_id, conversation_id = _scope()
-        options = [
-            REPO_ROOT / candidate,
-            thread_data_root(conversation_id, user_id=user_id, create=False) / candidate,
-            conversation_output_root(conversation_id, user_id=user_id) / candidate,
-        ]
-        found = next((option for option in options if option.exists()), None)
+        found = policy.find_input(file_path)
         if found is None:
             raise FileNotFoundError(file_path)
-        resolved = found.resolve()
-    _assert_allowed(resolved)
-    return resolved
+        resolved = found
+    return Path(resolved)
 
 
 def _describe_kind(path: Path) -> str:
@@ -205,10 +150,9 @@ def _preview(path: Path, display_path: str, text: str) -> str:
 def read_files(file_path: str, offset: int = 0, limit: Optional[int] = None):
     '''Read a UTF-8 text file, or one line range of it.
 
-    Accepts an absolute path, a repository-relative path, or a bare filename,
-    which is resolved against the repository, then this conversation's uploads,
-    then its outputs — so `read_files("candidates.csv")` finds the file the
-    workflow just wrote.
+    Accepts an absolute path inside this conversation's files, or a bare filename,
+    which is resolved against this conversation's uploads, then its outputs — so
+    `read_files("candidates.csv")` finds the file the workflow just wrote.
 
     A large file is returned as a preview (size, shape, head and tail) rather than
     in full; pass `offset`/`limit` to read any region exactly, or parse it with

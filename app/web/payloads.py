@@ -21,7 +21,8 @@ from app.config import DATA_ROOT, RESULTS_ROOT, logger
 from app.state import UIState
 from app.ui.chat_timeline import AGENT_TITLES, PLAN_NODES, REPORT_NODES
 from backend.utils import plan_store
-from backend.utils.output_paths import list_task_files
+from backend.utils.output_paths import conversation_output_root, list_task_files
+from backend.utils.storage_paths import thread_data_root
 
 DATA_LABEL = "data"
 RESULTS_LABEL = "results"
@@ -174,6 +175,30 @@ def _kind(path: Path) -> str:
     return "binary"
 
 
+def _conversation_roots(user_id: str, thread_id: str) -> List[Path]:
+    '''The two folders a conversation's files may live in, fully resolved.
+
+    The file list used to be checked against the global upload and results roots, so a link
+    created inside one conversation that led into another's folder was listed, and served, as if
+    it were its own.
+
+    Parameters:
+    ---------
+    user_id (str): owner of the conversation.
+    thread_id (str): the conversation.
+
+    Returns:
+    ----------
+    roots (list): the conversation's upload and output folders, resolved.
+    '''
+
+    roots = [
+        thread_data_root(thread_id, user_id=user_id, create=False).resolve(),
+        conversation_output_root(thread_id, user_id=user_id).resolve(),
+    ]
+    return roots
+
+
 def list_files(user_id: str, thread_id: str) -> List[Dict[str, Any]]:
     '''Every file the conversation owns, uploads and outputs, newest first.
 
@@ -189,6 +214,7 @@ def list_files(user_id: str, thread_id: str) -> List[Dict[str, Any]]:
 
     rows: List[Dict[str, Any]] = []
     seen: set[Path] = set()
+    own_roots = _conversation_roots(user_id, thread_id)
     sources = [("upload", path) for path in list_upload_files(thread_id, user_id=user_id)]
     sources += [("output", path) for path in list_task_files(thread_id, user_id=user_id)]
     for role, path in sources:
@@ -201,6 +227,9 @@ def list_files(user_id: str, thread_id: str) -> List[Dict[str, Any]]:
             # The agent may replace or delete a file between listing and stat.
             continue
         if resolved in seen:
+            continue
+        # Only what truly lies in this conversation's folders; a link leading elsewhere is not a file of its own
+        if not any(resolved.is_relative_to(root) for root in own_roots) or stat.st_nlink > 1:
             continue
         located = _label_for(resolved)
         if located is None:
@@ -246,6 +275,8 @@ def resolve_file(user_id: str, thread_id: str, key: str) -> Optional[Path]:
     except ValueError:
         return None
     if not candidate.is_file():
+        return None
+    if not any(candidate.is_relative_to(root) for root in _conversation_roots(user_id, thread_id)):
         return None
     for row in list_files(user_id, thread_id):
         if row["key"] == key:

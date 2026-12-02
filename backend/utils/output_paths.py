@@ -214,7 +214,15 @@ def task_file_path(
             user_id=user_id,
         )
     folder.mkdir(parents=True, exist_ok=True)
-    return folder / filename
+
+    # A name is a name: an absolute filename would replace the folder in the join, and `..` would
+    # climb out of it
+    path = folder / filename
+    try:
+        path.resolve().relative_to(folder.resolve())
+    except ValueError:
+        raise ValueError(f"'{filename}' is not a plain file name inside the output folder.")
+    return path
 
 
 def list_task_files(

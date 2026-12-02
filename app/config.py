@@ -220,6 +220,27 @@ PYTHON_SESSION_CACHE_SIZE = _int_env("PYTHON_SESSION_CACHE_SIZE", 32)
 # runaway loop holds the conversation's interpreter lock forever. Generous,
 # because a genuine knowledge-graph traversal is slow (0 disables).
 PYTHON_EXEC_TIMEOUT_SECONDS = _int_env("PYTHON_EXEC_TIMEOUT_SECONDS", 900)
+# What agent-written Python may touch (backend/utils/scope_policy.py). A
+# conversation reads and writes its own outputs, reads its own uploads, and reads
+# the roots below; everything else is refused. `enforce` blocks, `log` only records
+# what it would have blocked (for rolling out on a host whose libraries have not been
+# checked), `off` disables the runtime check.
+PYTHON_SCOPE_ENFORCEMENT = os.environ.get("PYTHON_SCOPE_ENFORCEMENT", "enforce").strip().lower()
+# Read-only folders of skills and reference data. A missing folder is skipped.
+SKILLS_ROOT = Path(os.environ.get("SKILLS_ROOT", REPO_ROOT / "skills")).resolve()
+PYTHON_EXTRA_READ_ROOTS = [
+    Path(item).resolve()
+    for item in [str(DATA_ROOT / "api_related_data"), *os.environ.get("PYTHON_EXTRA_READ_ROOTS", "").split(os.pathsep)]
+    if item.strip()
+]
+# Outbound connections from agent-written Python: `public-only` refuses loopback,
+# private, link-local and metadata addresses (the app's own port, the database,
+# cloud credentials); `open` allows everything; `none` refuses every connection.
+PYTHON_NETWORK_POLICY = os.environ.get("PYTHON_NETWORK_POLICY", "public-only").strip().lower()
+# Private ranges to allow anyway, e.g. an egress proxy: comma-separated CIDRs.
+PYTHON_NETWORK_ALLOWED_CIDRS = [
+    item.strip() for item in os.environ.get("PYTHON_NETWORK_ALLOWED_CIDRS", "").split(",") if item.strip()
+]
 # Save matplotlib figures a run leaves unsaved into the conversation output
 # scope. The server is headless, so plt.show() is a no-op and an unsaved figure —
 # often the actual deliverable — is lost silently.
