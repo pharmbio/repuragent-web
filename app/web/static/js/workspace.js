@@ -609,4 +609,53 @@
       if (start) await openThread(start.id); else renderAll();
     } catch (error) { fail(error); }
   })();
+  // The runs column is user-resizable: drag the edge, or focus it and use the arrow
+  // keys; double-click resets. The width is a per-browser preference, so it lives in
+  // localStorage and the page works the same without it.
+  (function () {
+    const handle = $("sidebar-resizer");
+    if (!handle) return;
+    const MIN = 200, MAX = 560, DEFAULT = 272, KEY = "repuragent.sidebarWidth";
+    const clamp = (n) => Math.max(MIN, Math.min(MAX, Math.round(n)));
+    const apply = (n) => {
+      const width = clamp(n);
+      el.workspace.style.setProperty("--sidebar-w", width + "px");
+      handle.setAttribute("aria-valuenow", String(width));
+      return width;
+    };
+    const save = (n) => { try { localStorage.setItem(KEY, String(n)); } catch (_) { /* optional */ } };
+    let saved = NaN;
+    try { saved = parseInt(localStorage.getItem(KEY), 10); } catch (_) { /* optional */ }
+    apply(Number.isFinite(saved) ? saved : DEFAULT);
+
+    let current = DEFAULT;
+    // Listeners go on the window while dragging, so the drag keeps working when the
+    // pointer leaves the thin handle or crosses the iframe-free main column.
+    const move = (event) => { current = apply(event.clientX - el.workspace.getBoundingClientRect().left); };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      delete el.workspace.dataset.resizing;
+      save(current);
+    };
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      el.workspace.dataset.resizing = "true";
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", stop);
+      window.addEventListener("pointercancel", stop);
+    });
+    handle.addEventListener("dblclick", () => { current = apply(DEFAULT); save(current); });
+    handle.addEventListener("keydown", (event) => {
+      const step = event.shiftKey ? 48 : 16;
+      if (event.key === "ArrowLeft") current = apply(current - step);
+      else if (event.key === "ArrowRight") current = apply(current + step);
+      else return;
+      event.preventDefault();
+      save(current);
+    });
+    current = parseInt(handle.getAttribute("aria-valuenow"), 10) || DEFAULT;
+  })();
 })();

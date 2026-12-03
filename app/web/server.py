@@ -35,7 +35,7 @@ PAGES = {
     "login": "login.html",
     "workspace": "workspace.html",
     "case-study": "case-study.html",
-    "resources": "resources.html",
+    "documentation": "documentation.html",
 }
 
 
@@ -101,9 +101,14 @@ def create_fastapi_app() -> FastAPI:
     async def case_study_page() -> Response:
         return _page("case-study")
 
+    @application.get("/documentation", include_in_schema=False)
+    async def documentation_page() -> Response:
+        return _page("documentation")
+
     @application.get("/resources", include_in_schema=False)
-    async def resources_page() -> Response:
-        return _page("resources")
+    async def resources_redirect() -> Response:
+        # The page used to live here; keep old links working.
+        return RedirectResponse("/documentation", status_code=301)
 
     @application.get("/health", include_in_schema=False)
     async def health() -> dict:

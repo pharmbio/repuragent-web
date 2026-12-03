@@ -6,7 +6,7 @@
 <title>Workspace · Repuragent</title>
 <meta name="description" content="Your Repuragent runs: summary, detail trace and files.">
 <link rel="icon" href="/static/img/logo.png" type="image/png">
-<link rel="stylesheet" href="/static/css/app.css">
+<link rel="stylesheet" href="/static/css/app.css?v=3">
 </head>
 <body>
 <header class="site-nav">
@@ -16,7 +16,7 @@
   <nav class="nav-links" id="nav-links" aria-label="Main">
     <a href="/workspace" aria-current="page">WORKSPACE</a>
     <a href="/case-study">CASE STUDY</a>
-    <a href="/resources">RESOURCES</a>
+    <a href="/documentation">DOCUMENTATION</a>
     <a href="https://github.com/pharmbio/repuragent" target="_blank" rel="noopener noreferrer">GITHUB</a>
   </nav>
 </header>
@@ -33,6 +33,7 @@
       <div class="email" id="user-email"></div>
       <button class="btn btn-sm btn-quiet" id="sign-out" type="button">Sign out</button>
     </div>
+    <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the runs column" aria-valuemin="200" aria-valuemax="560" tabindex="0" title="Drag to resize, double-click to reset"></div>
   </aside>
 
   <section class="main" aria-label="Run">
@@ -89,6 +90,6 @@
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
 <script src="/static/js/common.js"></script>
-<script src="/static/js/workspace.js"></script>
+<script src="/static/js/workspace.js?v=2"></script>
 </body>
 </html>

@@ -261,9 +261,20 @@ async def run_events(
                 if event.get("type") == "done":
                     return
         finally:
-            if pending is not None:
-                pending.cancel()
-            await events.aclose()
+            # A client that went away cancels this task. The pending `__anext__` has to be
+            # finished before the generator is closed: closing one that is still running
+            # raises "asynchronous generator is already running". Shielded, because this
+            # block itself runs under that cancellation.
+            async def _release() -> None:
+                if pending is not None:
+                    pending.cancel()
+                    await asyncio.gather(pending, return_exceptions=True)
+                try:
+                    await events.aclose()
+                except RuntimeError:
+                    pass
+
+            await asyncio.shield(asyncio.ensure_future(_release()))
 
     return StreamingResponse(
         stream(),
