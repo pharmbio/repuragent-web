@@ -305,6 +305,30 @@ class AuthRepository:
                 )
                 return await cur.fetchall()
 
+    async def get_blank_thread(self, user_id: UUID) -> Optional[Dict[str, Any]]:
+        '''The user's most recent conversation that nothing has been sent to, or None.
+
+        A conversation gets a rendered timeline the moment its first message is sent, so
+        an empty one is exactly a conversation nobody has written in.
+        '''
+
+        await self._ensure_thread_timeline_column()
+        pool = await get_async_pool()
+        async with pool.connection() as conn:
+            async with conn.cursor(row_factory=dict_row) as cur:
+                await cur.execute(
+                    """
+                    SELECT thread_id, title, created_at, updated_at
+                    FROM user_threads
+                    WHERE user_id = %s
+                      AND (ui_timeline IS NULL OR ui_timeline = '{}'::jsonb)
+                    ORDER BY updated_at DESC
+                    LIMIT 1
+                    """,
+                    (user_id,),
+                )
+                return await cur.fetchone()
+
     async def get_thread(self, user_id: UUID, thread_id: str) -> Optional[Dict[str, Any]]:
         pool = await get_async_pool()
         async with pool.connection() as conn:
