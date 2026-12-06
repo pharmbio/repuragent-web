@@ -94,6 +94,28 @@ async def create_thread(user_id: str, title: Optional[str] = None) -> Conversati
     )
 
 
+async def ensure_blank_thread(user_id: str) -> ConversationMeta:
+    '''The user's empty conversation, created if there is none.
+
+    Signing in opens a conversation ready to type into, and signing in again reuses it
+    rather than adding one more empty row to the list each time.
+
+    Parameters:
+    ---------
+    user_id (str): the signed-in user.
+
+    Returns:
+    ----------
+    meta (ConversationMeta): an existing conversation with no messages, else a new one.
+    '''
+
+    await _repo.ensure_schema()
+    row = await _repo.get_blank_thread(_to_uuid(user_id))
+    if row:
+        return _row_to_meta(row, user_id)
+    return await create_thread(user_id)
+
+
 async def update_thread_title(user_id: str, thread_id: str, title: str) -> None:
     await _repo.ensure_schema()
     await _repo.update_thread_title(
@@ -134,6 +156,7 @@ __all__ = [
     "create_thread",
     "owns_thread",
     "delete_thread",
+    "ensure_blank_thread",
     "load_threads",
     "load_timeline",
     "new_thread_id",

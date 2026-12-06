@@ -160,7 +160,7 @@ flowchart LR
   L3 -- yes --> L5["Episode: task, first plan,<br/>final plan, lessons"]
   L5 --> VS[("ChromaDB<br/>task_episodes")]
       </pre>
-      <p><b>Retrieval is automatic.</b> When you send a new request, the planner searches the store with it and receives the two most similar episodes, labelled as precedent and not as fact. The checkbox <i>Use past conversations as precedent when planning</i> turns this off for a message. Results are cached for five minutes, and saving a new episode clears the cache so the next plan can use it. Only the planner reads episodic memory.</p>
+      <p><b>Retrieval is automatic.</b> When you send a new request, the planner searches the store with it and receives the two most similar episodes, labelled as precedent and not as fact. The checkbox <i>Use past conversations as prior when planning</i> turns this off for a message. Results are cached for five minutes, and saving a new episode clears the cache so the next plan can use it. Only the planner reads episodic memory.</p>
       <pre class="mermaid">
 flowchart LR
   R1["New request"] --> R2["Similarity search"]

@@ -50,8 +50,8 @@
     show("");
     try {
       if (mode === "login") {
-        await api("/api/auth/login", { json: { email, password: form.password.value }, quiet401: true });
-        location.href = "/workspace";
+        const out = await api("/api/auth/login", { json: { email, password: form.password.value }, quiet401: true });
+        location.href = "/workspace" + (out && out.thread_id ? "#" + encodeURIComponent(out.thread_id) : "");
         return;
       }
       if (mode === "register") {

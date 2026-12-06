@@ -33,6 +33,7 @@ from app.config import (
 from app.conversation_store import (
     create_thread,
     delete_thread,
+    ensure_blank_thread,
     load_threads,
     owns_thread,
 )
@@ -121,7 +122,14 @@ async def login(body: Credentials, request: Request, response: Response) -> Dict
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     token = await AUTH_SERVICE.create_session(user.id)
     set_session_cookie(request, response, token)
-    return {"email": user.email}
+    # Signing in opens a conversation ready to type into. It is a convenience: failing to
+    # make one must not fail a sign-in that has already succeeded.
+    thread_id: Optional[str] = None
+    try:
+        thread_id = (await ensure_blank_thread(str(user.id))).thread_id
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not open a blank conversation at sign-in: %s", exc)
+    return {"email": user.email, "thread_id": thread_id}
 
 
 @API.post("/auth/register")

@@ -34,8 +34,6 @@ MAX_INLINE_RESULT_CHARS = 4000
 # scrolls instead of clipping — see `.tool-code-block--full`.
 FULL_RESULT_TOOLS = {
     "protocol_search_sop",
-    "literature_search_librarian",
-    "literature_search_librarian_ver2",
     "literature_search_litsense",
 }
 
@@ -234,9 +232,9 @@ def describe_call(tool_name: Optional[str], args: Any) -> ToolView:
                 break
         return ToolView(label=_KG_LABELS[name] + (f" · {detail}" if detail else ""))
 
-    if name in {"literature_search_litsense", "literature_search_librarian", "literature_search_librarian_ver2"}:
+    if name in {"literature_search_litsense"}:
         query = str(values.get("query") or "").strip()
-        label = "Searched literature" if name == "literature_search_litsense" else "Searched the literature in depth"
+        label = "Searched literature"
         return ToolView(label=f"{label} — {query[:70]}" if query else label)
 
     if name == "protocol_search_sop":
