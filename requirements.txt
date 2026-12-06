@@ -8,13 +8,13 @@ langgraph-checkpoint==4.2.0
 langgraph-checkpoint-postgres==3.1.2
 langgraph-prebuilt==1.1.0
 openai>=2.14,<4
-gradio==5.49.1
 fastapi>=0.115,<1
 uvicorn>=0.32,<1
 python-multipart>=0.0.20
 markdown-it-py>=3,<5
 Pillow>=10,<14
-pydantic>=2.11,<2.12
+pydantic==2.11.5
+pydantic-core
 setuptools<81
 requests>=2.32
 httpx>=0.28,<1
@@ -42,7 +42,7 @@ sendgrid>=6.12,<7
 chembl-webresource-client>=0.10.9
 pubchempy>=1.0.4
 pybel>=0.15.5,<0.16
-pandasgwas>=1.2
+pandasgwas>=1.2,<2   # 2.0 removed pandasgwas.get_variants, which backend/kgg/api_utils.py imports
 networkx>=3.2,<4
 numpy>=1.26,<3
 scipy>=1.13
@@ -53,9 +53,28 @@ plotly>=6,<7
 openpyxl>=3.1
 rdkit
 
-# for literature search (the vendored EMBL AI Librarian in backend/librarian)
-bm25s>=0.2
-pysbd>=0.3
+annotated-doc==0.0.5
+annotated-types==0.8.0
+anyio==4.15.0
+certifi==2026.7.22
+charset-normalizer==3.4.9
+click==8.5.0
+fastapi
+h11==0.16.0
+idna==3.18
+mashumaro==3.22
+numpy==2.5.1
+pystemmer==3.1.0
+starlette
+tomli-w==1.2.0
+typing-extensions==4.16.0
+typing-inspection==0.4.4
+urllib3==2.7.0
+uvicorn==0.52.4
+# ver2's supplementary enrichment (PDF / Word / .xls; openpyxl is above)
+pypdf>=4.0
+python-docx>=1.1
+xlrd>=2.0
 
 # for RAG
 chromadb==0.6.3
