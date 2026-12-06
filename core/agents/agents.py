@@ -15,10 +15,15 @@ Model choice per role lives in `app/config.py`, not here.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Callable, Dict, List, Optional
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware
+from langchain_core.messages import ToolMessage
+from langgraph.errors import GraphBubbleUp
 
+from backend.utils.cancellation import ExecutionCancelled
 from core.agents.context import AgentGraphState, build_context_middleware
 from core.agents.handoff import build_handoff_tools
 from core.prompts.prompts import (
@@ -30,6 +35,7 @@ from core.prompts.prompts import (
     SUPERVISOR_POSTURE_FREE,
     SUPERVISOR_POSTURE_PLAN,
     SUPERVISOR_SYSTEM_PROMPT,
+    RESEARCH_SYSTEM_PROMPT_NO_LIT,
 )
 from core.tools.chemical_tools import annotate_chemicals
 from core.tools.knowledge_graph_tools import (
@@ -62,14 +68,12 @@ from core.tools.prediction_tools import (
 from core.tools.python_executor import python_executor, reset_python_state
 from core.tools.read_files import read_files
 from core.tools.research_tools import (
-    literature_search_librarian,
     literature_search_litsense,
     protocol_search_sop,
 )
 
 RESEARCH_TOOLS = [
-    #literature_search_litsense,
-    literature_search_librarian,
+    literature_search_litsense,
     protocol_search_sop,
     search_disease_id,
     create_knowledge_graph,
@@ -107,7 +111,7 @@ DATA_TOOLS = [python_executor, reset_python_state, read_files, protocol_search_s
 REPORT_TOOLS = [read_files, python_executor]
 
 PLANNING_TOOLS = [
-    literature_search_librarian,
+    literature_search_litsense,
     protocol_search_sop,
     read_files
 ]
@@ -127,6 +131,62 @@ def _supervisor_posture(state: Dict[str, Any]) -> str:
     if category == "follow_up":
         return SUPERVISOR_POSTURE_FOLLOWUP
     return SUPERVISOR_POSTURES.get(category, SUPERVISOR_POSTURE_PLAN)
+
+logger = logging.getLogger(__name__)
+
+
+def _tool_failure(request, exc: Exception) -> ToolMessage:
+    '''The tool result a model sees when its tool raised.
+
+    Parameters:
+    ---------
+    request (ToolCallRequest): the call that failed.
+    exc (Exception): what it raised.
+
+    Returns:
+    ----------
+    message (ToolMessage): an error result answering the call, so the agent can retry or work around it.
+    '''
+
+    logger.exception("Tool %s raised", request.tool_call.get("name"))
+    return ToolMessage(
+        content=f"Tool error ({type(exc).__name__}): {exc}. Try different inputs or another approach; if the tool keeps failing, report it as blocked.",
+        tool_call_id=request.tool_call["id"],
+        name=request.tool_call.get("name"),
+        status="error",
+    )
+
+
+def _passes_through(exc: Exception) -> bool:
+    '''Whether an exception is control flow rather than a tool failure (interrupts, user stop).'''
+
+    return isinstance(exc, (GraphBubbleUp, ExecutionCancelled))
+
+
+class ContainToolErrors(AgentMiddleware):
+    '''Turn a tool's exception into an error result instead of ending the run.
+
+    ToolNode's default handler re-raises everything except bad-arguments errors, so one
+    failing tool (an unexpected pandas error inside a ChEMBL annotation, say) used to
+    abort the whole conversation turn. Interrupts and the user's stop pass through.
+    Both hooks are defined because the run is async but a sync-only hook is rejected there.
+    '''
+
+    def wrap_tool_call(self, request, handler):
+        try:
+            return handler(request)
+        except Exception as exc:
+            if _passes_through(exc):
+                raise
+            return _tool_failure(request, exc)
+
+    async def awrap_tool_call(self, request, handler):
+        try:
+            return await handler(request)
+        except Exception as exc:
+            if _passes_through(exc):
+                raise
+            return _tool_failure(request, exc)
 
 
 def _build(
@@ -151,6 +211,9 @@ def _build(
         name=name,
         state_schema=AgentGraphState,
         middleware=[
+            # An uncaught tool exception otherwise ends the whole run: ToolNode's default
+            # handler re-raises everything except bad-arguments errors.
+            ContainToolErrors(),
             build_context_middleware(
                 role=name,
                 compress=compress,

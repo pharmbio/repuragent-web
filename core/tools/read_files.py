@@ -176,17 +176,18 @@ def read_files(file_path: str, offset: int = 0, limit: Optional[int] = None):
         text = resolved.read_text(encoding="utf-8")
     except FileNotFoundError:
         return f"Error: {file_path} does not exist."
-    except (PermissionError, ValueError) as exc:
-        return f"Error: {exc}"
     except UnicodeDecodeError:
+        # Must precede ValueError, which it subclasses, or this hint is never reached.
         kind = _describe_kind(Path(file_path))
         hint = (
             f" It looks like {kind}; open it in `python_executor` with a library that "
-            "understands the format."
+            "understands the format (e.g. pandas.read_excel for a workbook)."
             if kind
             else " Read it with `python_executor` if it is a binary format."
         )
         return f"Error: {file_path} is not a UTF-8 text file.{hint}"
+    except (PermissionError, ValueError) as exc:
+        return f"Error: {exc}"
     except OSError as exc:
         return f"Error reading {file_path}: {exc}"
 
