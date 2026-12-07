@@ -9,6 +9,7 @@ step, one of which has no tests.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import mimetypes
@@ -31,6 +32,9 @@ _BASES = {DATA_LABEL: DATA_ROOT, RESULTS_LABEL: RESULTS_ROOT}
 PREVIEW_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
 PREVIEW_TABLE_EXTENSIONS = {".csv", ".tsv", ".xlsx"}
 PREVIEW_TEXT_EXTENSIONS = {".txt", ".md", ".json", ".log", ".py", ".yaml", ".yml", ".html"}
+
+PREVIEW_ROWS = 100
+PREVIEW_TEXT_CHARS = 20000
 
 _STATUS_NAMES = {
     plan_store.PENDING: "pending",
@@ -164,7 +168,7 @@ def _label_for(path: Path) -> Optional[tuple[str, str]]:
     return None
 
 
-def _kind(path: Path) -> str:
+def file_kind(path: Path) -> str:
     suffix = path.suffix.lower()
     if suffix in PREVIEW_IMAGE_EXTENSIONS:
         return "image"
@@ -173,6 +177,66 @@ def _kind(path: Path) -> str:
     if suffix in PREVIEW_TEXT_EXTENSIONS:
         return "text"
     return "binary"
+
+
+def _table_preview(path: Path) -> Dict[str, Any]:
+    suffix = path.suffix.lower()
+    rows: List[List[str]] = []
+    if suffix == ".xlsx":
+        from openpyxl import load_workbook
+
+        workbook = load_workbook(path, read_only=True, data_only=True)
+        sheet = workbook.worksheets[0]
+        for row in sheet.iter_rows(max_row=PREVIEW_ROWS + 1, values_only=True):
+            rows.append(["" if cell is None else str(cell) for cell in row])
+        workbook.close()
+        note = f"Sheet “{sheet.title}”"
+    else:
+        delimiter = "\t" if suffix == ".tsv" else ","
+        with open(path, newline="", encoding="utf-8", errors="replace") as handle:
+            for index, row in enumerate(csv.reader(handle, delimiter=delimiter)):
+                rows.append(row)
+                if index >= PREVIEW_ROWS:
+                    break
+        note = ""
+    header, body = (rows[0], rows[1:]) if rows else ([], [])
+    return {
+        "type": "table",
+        "columns": header,
+        "rows": body[:PREVIEW_ROWS],
+        "truncated": len(body) > PREVIEW_ROWS,
+        "note": note,
+    }
+
+
+def preview_payload(path: Path, kind: str) -> Dict[str, Any]:
+    '''What the Files tab shows for one file: a table, text, or a marker that it is an image.
+
+    Shared by the workspace and the case studies, so both previews read a file the same way.
+    Blocking: callers on the event loop run it in a thread.
+
+    Parameters:
+    ---------
+    path (Path): the file, already resolved and checked against its scope by the caller.
+    kind (str): `image`, `table`, `text` or `binary`, from `file_kind`.
+
+    Returns:
+    ----------
+    preview (dict): `type` is `table` (columns, rows), `text`, `image` or `none` with a message.
+    '''
+
+    if kind == "table":
+        try:
+            return _table_preview(path)
+        except Exception as exc:  # noqa: BLE001 - a damaged file should not be a server error
+            return {"type": "none", "message": f"Could not read this table: {exc}"}
+    if kind == "text":
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read(PREVIEW_TEXT_CHARS + 1)
+        return {"type": "text", "text": text[:PREVIEW_TEXT_CHARS], "truncated": len(text) > PREVIEW_TEXT_CHARS}
+    if kind == "image":
+        return {"type": "image"}
+    return {"type": "none", "message": "No preview for this file type. Download it to open it."}
 
 
 def _conversation_roots(user_id: str, thread_id: str) -> List[Path]:
@@ -242,7 +306,7 @@ def list_files(user_id: str, thread_id: str) -> List[Dict[str, Any]]:
                 "folder": str(Path(located[1]).parent.name) if len(Path(located[1]).parts) > 1 else "",
                 "role": role,
                 "size": stat.st_size,
-                "kind": _kind(path),
+                "kind": file_kind(path),
                 "modified": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
                 "mime": mimetypes.guess_type(path.name)[0] or "application/octet-stream",
             }
@@ -288,7 +352,9 @@ __all__ = [
     "entries_payload",
     "entry_hash",
     "entry_payload",
+    "file_kind",
     "list_files",
+    "preview_payload",
     "plan_payload",
     "resolve_file",
 ]

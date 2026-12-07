@@ -6,7 +6,7 @@
 <title>Documentation · Repuragent</title>
 <meta name="description" content="How Repuragent works, how to ask it for things, and where the code and documentation live.">
 <link rel="icon" href="/static/img/logo.png" type="image/png">
-<link rel="stylesheet" href="/static/css/app.css?v=3">
+<link rel="stylesheet" href="/static/css/app.css?v=4">
 </head>
 <body>
 <header class="site-nav">
@@ -46,12 +46,11 @@
       </ol>
 
       <h2 id="problem">The drug repurposing problem</h2>
-      <p>Drug repurposing looks for new uses of compounds that already exist, many of which have known safety data. The question usually starts from a disease and asks which approved or clinical-stage drugs could act on it. Answering it means joining evidence from many places: which targets and pathways drive the disease, which drugs hit them, what the literature already says, how each candidate is likely to behave (metabolism, cardiac and mutagenic liability, permeability), and what the laboratory SOPs require before a candidate is tested.</p>
-      <p>Done by hand, that is a long chain of database searches and spreadsheet merges, and each step depends on the one before it. Repuragent automates the chain but keeps you in control of it: it proposes the workflow, you approve it, and every result is traceable to the tool call and file that produced it.</p>
+      <p>Drug repurposing offers an efficient strategy to accelerate therapeutic discovery by identifying new indications for existing drugs. However, the process remains hindered by the heterogeneity of biological and chemical data and by the difficulty of forming early, evidence-based hypotheses about candidate drugs, targets, and clinical endpoints. We introduce Repuragent (Drug Repurposing Agentic System), a proof-of-concept multi-agent framework designed to autonomously plan, execute, and refine data-driven repurposing workflows under human-in-the-loop supervision. The system integrates autonomous research, data extraction, knowledge graph (KG) construction, and analytical reasoning with an adaptive long-term memory mechanism that improves the system over time.</p>
 
       <h2 id="agents">The agent system</h2>
       <table>
-        <thead><tr><th>Agent</th><th>What it does</th></tr></thead>
+        <thead><tr><th>Agent</th><th>Role</th></tr></thead>
         <tbody>
           <tr><td>Planning</td><td>Breaks the request into steps, using SOPs, literature and precedent from earlier successful runs.</td></tr>
           <tr><td>Supervisor</td><td>Writes a brief for each step, delegates it, checks what comes back and records progress in <code>plan.md</code>.</td></tr>
@@ -65,10 +64,8 @@
         <img src="/static/img/agent_architecture.png" alt="Diagram of the planning, supervisor, specialist and report agents" width="520">
         <figcaption>Architecture of the agent system.</figcaption>
       </figure>
-      <p>Specialists see only the brief the supervisor wrote for them, not the whole conversation. That keeps each one focused, and it means a vague instruction from the supervisor shows up as a vague result, which is why the brief names the input files and what each one contains.</p>
 
       <h2 id="tools">Tools in the system</h2>
-      <p>Each agent has its own set of tools. The last column links to the original resource behind the tool.</p>
       <h3>Planning agent</h3>
       <table>
         <thead><tr><th>Tool</th><th>What it does</th><th>Original resource</th></tr></thead>
@@ -103,7 +100,6 @@
           <tr><td class="mono">predict_repurposedrugs</td><td>New-indication predictions for a drug, from an external service.</td><td><a href="https://repurposedrugs.aittokallio.group/" target="_blank" rel="noopener noreferrer">RepurposeDrugs</a>, with names resolved by <a href="https://pubchem.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">PubChem</a></td></tr>
         </tbody>
       </table>
-      <p>The ADMET classifiers are conformal. Each prediction is a set of plausible labels, written as <span class="mono">0</span>, <span class="mono">1</span> or <span class="mono">0.5</span>. The value 0.5 means both labels are plausible, so the model abstains. It is not a 50% probability and should not be averaged. The prediction tool silently skips structures it cannot featurise, so join results on <code>smiles</code>, not on row order.</p>
       <h3>Data agent</h3>
       <table>
         <thead><tr><th>Tool</th><th>What it does</th><th>Original resource</th></tr></thead>
@@ -113,8 +109,23 @@
           <tr><td class="mono">protocol_search_sop</td><td>SOP retrieval.</td><td><a href="https://www.remedi4all.org/" target="_blank" rel="noopener noreferrer">REMEDi4ALL SOPs</a></td></tr>
         </tbody>
       </table>
-      <h3>Supervisor and report agent</h3>
-      <p>The supervisor uses <code>plan_status</code> and <code>plan_update</code> to read and record progress in <code>plan.md</code>. The report agent reads files and can run Python to check numbers before it cites them.</p>
+      <h3>Supervisor</h3>
+      <table>
+        <thead><tr><th>Tool</th><th>What it does</th><th>Original resource</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">transfer_to_research_agent · transfer_to_prediction_agent · transfer_to_data_agent</td><td>Hand a step to a specialist with a written brief: objective, inputs, artifacts, constraints and expected output.</td><td>Built in</td></tr>
+          <tr><td class="mono">plan_status</td><td>Reads the plan and its progress from <code>plan.md</code>.</td><td>Built in</td></tr>
+          <tr><td class="mono">plan_update</td><td>Records a step as in progress, completed, blocked or skipped, with a note.</td><td>Built in</td></tr>
+        </tbody>
+      </table>
+      <h3>Report agent</h3>
+      <table>
+        <thead><tr><th>Tool</th><th>What it does</th><th>Original resource</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">read_files</td><td>Bounded reads of the files the run produced, so each claim can be checked against them.</td><td>Built in</td></tr>
+          <tr><td class="mono">python_executor</td><td>Checks numbers in a sandboxed Python session before the report cites them.</td><td>Interpreter adapted from <a href="https://github.com/huggingface/smolagents" target="_blank" rel="noopener noreferrer">smolagents</a></td></tr>
+        </tbody>
+      </table>
 
       <h2 id="memory">Memory</h2>
       <p>Repuragent keeps three kinds of memory, with different lifetimes and different owners.</p>

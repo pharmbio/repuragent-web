@@ -8,13 +8,15 @@ file added to a run's `output/` appears without a code change.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any, Dict, List
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from app.config import CASE_STUDIES_ROOT
+from app.web import case_transcripts, payloads
 
 CASE_FILES_PATH = "/case-files"
 
@@ -24,9 +26,9 @@ CASE_STUDIES: List[Dict[str, Any]] = [
         "title": "Acute myeloid leukemia",
         "kicker": "End-to-end repurposing",
         "summary": (
-            "One request, one run: build a disease knowledge graph, retrieve candidate drugs, "
-            "predict ADMET properties, score and rank them, and return the top 20 for "
-            "experimental testing."
+            "One request (no additional input files): the agent builds the disease knowledge graph, "
+            "retrieves candidate drugs, predicts ADMET properties, scores and ranks them, and "
+            "returns the top 20 for experimental testing."
         ),
         "runs": [
             {"id": "aml", "label": "Full run", "folder": "case_study_1_AML", "transcript": "case_study_1.html"},
@@ -37,14 +39,14 @@ CASE_STUDIES: List[Dict[str, Any]] = [
         "title": "COVID-19",
         "kicker": "Agent as an assistant to experimentalists",
         "summary": (
-            "A phenotypic SARS-CoV-2 screen of about 5,000 compounds, worked in four sequential "
-            "stages: integrate and normalise the primary assays, repeat under an added "
-            "constraint, normalise the validation readouts, then rank the 74 validation hits "
-            "and write dossiers for the top five."
+            "Asp et al. screened 5275 compounds in 3 assays. Several weeks of manual analysis gave "
+            "324 primary hits, 74 validated hits and 5 final candidates.\n"
+            "From the raw assay files, RepurAgent ranked every compound and flagged confounders "
+            "(e.g. 242 compounds with strong antibody signal but high cytotoxicity) in minutes."
         ),
         "source": {
-            "label": "Original study (Elin et al.)",
-            "url": "https://doi.org/10.14293/iDR.25.010EA",
+            "label": "Original study (Asp et al.)",
+            "url": "https://www.cell.com/iscience/fulltext/S2589-0042(26)02049-3",
         },
         "runs": [
             {"id": "primary", "label": "1 · Primary screen", "folder": "case_study_2_COVID19/primary_screen", "transcript": "case_study_2_primary.html"},
@@ -56,7 +58,7 @@ CASE_STUDIES: List[Dict[str, Any]] = [
     {
         "id": "msd",
         "title": "Multiple sulfatase deficiency",
-        "kicker": "Library prioritisation",
+        "kicker": "Prioritization with sparse data",
         "summary": (
             "An ultra-rare disease and a 5,159-compound SPECS library. The agent annotated every "
             "compound from ChEMBL, ranked the library for repurposing potential and assigned "
@@ -80,6 +82,7 @@ def _files(folder: Path, root: Path) -> List[Dict[str, Any]]:
                     "name": path.name,
                     "path": path.relative_to(root).as_posix(),
                     "size": path.stat().st_size,
+                    "kind": payloads.file_kind(path),
                 }
             )
     return rows
@@ -115,12 +118,54 @@ def catalog() -> List[Dict[str, Any]]:
     return studies
 
 
+def _run(study_id: str, run_id: str) -> Dict[str, Any]:
+    '''One run of the catalog, or a 404. Ids come from the URL, so they are only ever looked up.'''
+
+    for study in catalog():
+        if study["id"] == study_id:
+            for run in study["runs"]:
+                if run["id"] == run_id:
+                    return run
+    raise HTTPException(status_code=404, detail="No such case study run.")
+
+
+def _transcript_path(study_id: str, run_id: str) -> Path:
+    for study in CASE_STUDIES:
+        if study["id"] == study_id:
+            for run in study["runs"]:
+                if run["id"] == run_id:
+                    return CASE_STUDIES_ROOT / run["folder"] / run["transcript"]
+    raise HTTPException(status_code=404, detail="No such case study run.")
+
+
 ROUTER = APIRouter()
 
 
 @ROUTER.get("/api/case-studies")
 async def list_case_studies() -> List[Dict[str, Any]]:
     return catalog()
+
+
+@ROUTER.get("/api/case-studies/{study_id}/{run_id}/entries")
+async def run_entries(study_id: str, run_id: str) -> Dict[str, Any]:
+    '''The run's transcript as workspace entries, for the Summary and Detail trace views.'''
+
+    path = _transcript_path(study_id, run_id)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="The transcript for this run is not available.")
+    return {"entries": await asyncio.to_thread(case_transcripts.read_entries, path)}
+
+
+@ROUTER.get("/api/case-studies/{study_id}/{run_id}/preview")
+async def preview(study_id: str, run_id: str, path: str) -> Dict[str, Any]:
+    '''A preview of one of the run's files. Only a path the run lists is opened, never one the caller composes.'''
+
+    run = _run(study_id, run_id)
+    listed = {row["path"]: row for row in run["inputs"] + run["outputs"]}
+    row = listed.get(path)
+    if row is None:
+        raise HTTPException(status_code=404, detail="File not found.")
+    return await asyncio.to_thread(payloads.preview_payload, CASE_STUDIES_ROOT / row["path"], row["kind"])
 
 
 def mount_files(application) -> None:
