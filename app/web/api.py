@@ -141,7 +141,7 @@ async def register(body: Credentials) -> Dict[str, str]:
         await AUTH_SERVICE.register_user(email, password)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"message": "Account created. Open the verification link we emailed you, then sign in."}
+    return {"message": "Account created. You will receive a notification email when the admin approves your registration."}
 
 
 @API.post("/auth/forgot")

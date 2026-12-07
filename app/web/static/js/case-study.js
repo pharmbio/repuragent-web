@@ -136,9 +136,6 @@
       if (results.children.length) node.append(results);
       root.append(node);
     });
-    if (!entries.some((e) => e.variant === "report")) {
-      root.append(h("p", { class: "hint", text: "This archived run holds no report: the transcript ends before the report agent wrote one. What it produced is under Files." }));
-    }
   }
 
   // Detail trace ----------------------------------------------------------
