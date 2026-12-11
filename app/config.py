@@ -101,20 +101,22 @@ MODELS_ROOT = Path(os.environ.get("MODELS_ROOT", REPO_ROOT / "models")).resolve(
 # --- Models -------------------------------------------------------------------
 # One knob per role. The planner and the data agent do the hardest reasoning; the
 # routers and judges are single-decision calls and run on a smaller model.
+# Every one of them is called through the Responses API (`backend/utils/openai_chat.py`).
+# gpt-5-mini and gpt-5-nano were retired: gpt-6.1-terra and gpt-6-luna replace them.
 
 PLANNING_MODEL = os.environ.get("PLANNING_MODEL", "gpt-5.2-2025-12-11")
 SUPERVISOR_MODEL = os.environ.get("SUPERVISOR_MODEL", "gpt-5.2-2025-12-11")
 DATA_MODEL = os.environ.get("DATA_MODEL", "gpt-5.2-2025-12-11")
-RESEARCH_MODEL = os.environ.get("RESEARCH_MODEL", "gpt-5-mini-2025-08-07")
-PREDICTION_MODEL = os.environ.get("PREDICTION_MODEL", "gpt-5-mini-2025-08-07")
-REPORT_MODEL = os.environ.get("REPORT_MODEL", "gpt-5-mini-2025-08-07")
-TASK_CLASSIFIER_MODEL = os.environ.get("TASK_CLASSIFIER_MODEL", "gpt-5-mini-2025-08-07")
-APPROVAL_JUDGE_MODEL = os.environ.get("APPROVAL_JUDGE_MODEL", "gpt-5-nano-2025-08-07")
+RESEARCH_MODEL = os.environ.get("RESEARCH_MODEL", "gpt-6.1-terra")
+PREDICTION_MODEL = os.environ.get("PREDICTION_MODEL", "gpt-6.1-terra")
+REPORT_MODEL = os.environ.get("REPORT_MODEL", "gpt-6.1-terra")
+TASK_CLASSIFIER_MODEL = os.environ.get("TASK_CLASSIFIER_MODEL", "gpt-6.1-terra")
+APPROVAL_JUDGE_MODEL = os.environ.get("APPROVAL_JUDGE_MODEL", "gpt-6-luna")
 CONTEXT_SUMMARY_MODEL = os.environ.get("CONTEXT_SUMMARY_MODEL", "gpt-5.2-2025-12-11")
 EPISODE_EXTRACTION_MODEL = os.environ.get("EPISODE_EXTRACTION_MODEL", "gpt-4o-mini-2024-07-18")
 
 # SOP indexing
-SOP_IMAGE_DESCRIPTION_MODEL = os.environ.get("SOP_IMAGE_DESCRIPTION_MODEL", "gpt-5-mini-2025-08-07")
+SOP_IMAGE_DESCRIPTION_MODEL = os.environ.get("SOP_IMAGE_DESCRIPTION_MODEL", "gpt-6.1-terra")
 SOP_EMBEDDING_MODEL = os.environ.get("SOP_EMBEDDING_MODEL", "text-embedding-3-large")
 
 # Counts every superstep across the graph and its sub-agents, so roughly two per

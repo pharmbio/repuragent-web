@@ -51,6 +51,8 @@ from langchain_core.tools import BaseTool, InjectedToolCallId, tool
 from langgraph.prebuilt import InjectedState
 from langgraph.types import Command
 
+from core.agents.context import declared_call_ids, keep_tool_calls
+
 BRIEF_HEADING = "TASK BRIEF"
 
 # Each specialist, as the supervisor sees it. These are the supervisor's only basis for
@@ -314,27 +316,17 @@ def handoff_messages(
         return [tool_message]
 
     last = history[-1]
-    calls = list(getattr(last, "tool_calls", None) or [])
     # A parallel call — `plan_update` alongside the handoff, or two handoffs at once —
     # is the mirror-image failure: the sibling `ToolMessage`s are written into the
     # abandoned inner graph, so propagating the `AIMessage` whole would leave *their*
     # `tool_call`s unanswered and OpenAI would reject that instead. Only the call this
-    # brief answers survives; the supervisor can make the others again.
-    if isinstance(last, AIMessage) and len(calls) > 1:
-        kept = [call for call in calls if call.get("id") == tool_call_id]
-        if kept:
-            update: Dict[str, Any] = {"tool_calls": kept}
-            raw = last.additional_kwargs.get("tool_calls")
-            if isinstance(raw, list):
-                update["additional_kwargs"] = {
-                    **last.additional_kwargs,
-                    "tool_calls": [
-                        item
-                        for item in raw
-                        if not isinstance(item, dict) or item.get("id") == tool_call_id
-                    ],
-                }
-            history[-1] = last.model_copy(update=update)
+    # brief answers survives; the supervisor can make the others again. Under the
+    # Responses API each call is also a `function_call` block in `content`, which is
+    # sent regardless of `tool_calls`, so `keep_tool_calls` removes it there too.
+    if isinstance(last, AIMessage):
+        calls = declared_call_ids(last)
+        if len(calls) > 1 and tool_call_id in calls:
+            history[-1] = keep_tool_calls(last, [tool_call_id])
 
     return history + [tool_message]
 
