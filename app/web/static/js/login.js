@@ -40,7 +40,6 @@
   }
 
   tabs.forEach((tab) => tab.addEventListener("click", () => setMode(tab.dataset.mode)));
-  forgotToggle.addEventListener("click", () => setMode("forgot"));
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
