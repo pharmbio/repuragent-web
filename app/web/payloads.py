@@ -32,6 +32,8 @@ _BASES = {DATA_LABEL: DATA_ROOT, RESULTS_LABEL: RESULTS_ROOT}
 PREVIEW_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
 PREVIEW_TABLE_EXTENSIONS = {".csv", ".tsv", ".xlsx"}
 PREVIEW_TEXT_EXTENSIONS = {".txt", ".md", ".json", ".log", ".py", ".yaml", ".yml", ".html"}
+PREVIEW_PDF_EXTENSIONS = {".pdf"}
+PREVIEW_DOCUMENT_EXTENSIONS = {".docx"}
 
 PREVIEW_ROWS = 100
 PREVIEW_TEXT_CHARS = 20000
@@ -176,6 +178,10 @@ def file_kind(path: Path) -> str:
         return "table"
     if suffix in PREVIEW_TEXT_EXTENSIONS:
         return "text"
+    if suffix in PREVIEW_PDF_EXTENSIONS:
+        return "pdf"
+    if suffix in PREVIEW_DOCUMENT_EXTENSIONS:
+        return "document"
     return "binary"
 
 
@@ -219,6 +225,88 @@ def _table_preview(path: Path) -> Dict[str, Any]:
     }
 
 
+def _heading_level(style_name: str) -> int:
+    # "Title" and "Heading 1" read as the top level; anything below Heading 2 is one level.
+    if style_name == "Title":
+        return 1
+    if style_name.startswith("Heading "):
+        number = style_name.removeprefix("Heading ").strip()
+        if number.isdigit():
+            return min(int(number), 3)
+    return 0
+
+
+def _document_preview(path: Path) -> Dict[str, Any]:
+    '''A .docx as blocks of text, in the order they appear in the document.
+
+    Only the structure that reads without the original layout is kept: headings, paragraphs,
+    list items and tables. The text is bounded by PREVIEW_TEXT_CHARS and each table by
+    PREVIEW_ROWS, as the other previews are.
+
+    Parameters:
+    ---------
+    path (Path): the .docx file.
+
+    Returns:
+    ----------
+    preview (dict): `type` is `document`, with `blocks` (each a `heading`, `paragraph`, `list`
+    or `table`), `truncated`, and a `note` when the document holds pictures that are not shown.
+    '''
+
+    from docx import Document
+    from docx.table import Table
+
+    document = Document(str(path))
+    blocks: List[Dict[str, Any]] = []
+    budget = PREVIEW_TEXT_CHARS
+    truncated = False
+
+    for item in document.iter_inner_content():
+        if budget <= 0:
+            truncated = True
+            break
+        if isinstance(item, Table):
+            rows: List[List[str]] = []
+            for row in item.rows:
+                if len(rows) > PREVIEW_ROWS:
+                    break
+                # A merged cell is returned once per grid column it spans; show it once.
+                cells, previous = [], None
+                for cell in row.cells:
+                    if cell._tc is not previous:
+                        cells.append(cell.text.strip())
+                    previous = cell._tc
+                rows.append(cells)
+                budget -= sum(len(cell) for cell in cells)
+            if rows:
+                truncated = truncated or len(rows) > PREVIEW_ROWS
+                blocks.append({"kind": "table", "rows": rows[:PREVIEW_ROWS]})
+            continue
+
+        text = item.text.strip()
+        if not text:
+            continue
+        if len(text) > budget:
+            text, truncated = text[:budget], True
+        budget -= len(text)
+        style_name = item.style.name if item.style is not None else ""
+        level = _heading_level(style_name)
+        properties = item._p.pPr
+        if level:
+            blocks.append({"kind": "heading", "level": level, "text": text})
+        elif style_name.startswith("List") or (properties is not None and properties.numPr is not None):
+            if blocks and blocks[-1]["kind"] == "list":
+                blocks[-1]["items"].append(text)
+            else:
+                blocks.append({"kind": "list", "items": [text]})
+        else:
+            blocks.append({"kind": "paragraph", "text": text})
+
+    pictures = len(document.inline_shapes)
+    note = f"{pictures} picture{'s' if pictures != 1 else ''} not shown in the preview." if pictures else ""
+    return {"type": "document", "blocks": blocks, "truncated": truncated or budget < 0, "note": note}
+
+
 def preview_payload(path: Path, kind: str) -> Dict[str, Any]:
     '''What the Files tab shows for one file: a table, text, or a marker that it is an image.
 
@@ -228,11 +316,12 @@ def preview_payload(path: Path, kind: str) -> Dict[str, Any]:
     Parameters:
     ---------
     path (Path): the file, already resolved and checked against its scope by the caller.
-    kind (str): `image`, `table`, `text` or `binary`, from `file_kind`.
+    kind (str): `image`, `table`, `text`, `pdf`, `document` or `binary`, from `file_kind`.
 
     Returns:
     ----------
-    preview (dict): `type` is `table` (columns, rows), `text`, `image` or `none` with a message.
+    preview (dict): `type` is `table` (columns, rows), `text`, `document` (blocks), `image` or
+    `pdf` (both shown from the file itself), or `none` with a message.
     '''
 
     if kind == "table":
@@ -244,8 +333,13 @@ def preview_payload(path: Path, kind: str) -> Dict[str, Any]:
         with open(path, encoding="utf-8", errors="replace") as handle:
             text = handle.read(PREVIEW_TEXT_CHARS + 1)
         return {"type": "text", "text": text[:PREVIEW_TEXT_CHARS], "truncated": len(text) > PREVIEW_TEXT_CHARS}
-    if kind == "image":
-        return {"type": "image"}
+    if kind == "document":
+        try:
+            return _document_preview(path)
+        except Exception as exc:  # noqa: BLE001 - a damaged file should not be a server error
+            return {"type": "none", "message": f"Could not read this document: {exc}"}
+    if kind in ("image", "pdf"):
+        return {"type": kind}
     return {"type": "none", "message": "No preview for this file type. Download it to open it."}
 
 

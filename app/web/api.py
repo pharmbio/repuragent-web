@@ -53,7 +53,9 @@ API = APIRouter(prefix="/api")
 
 # Served inline; everything else is an attachment. An agent can write an .html or .svg
 # file, and rendering one on this origin would run its script with the user's session.
-INLINE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+# A PDF is safe to show: the browser's PDF viewer runs any script a PDF carries in its own
+# sandbox, never with this page's origin.
+INLINE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf"}
 
 
 class Credentials(BaseModel):

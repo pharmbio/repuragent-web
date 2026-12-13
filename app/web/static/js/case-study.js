@@ -4,7 +4,7 @@
    the workspace's own. A run here is finished and read-only: no approval gate, no composer. */
 (function () {
   "use strict";
-  const { api, h, formatSize } = window.RA;
+  const { api, h, formatSize, renderPreview } = window.RA;
   const list = document.getElementById("cs-list");
   const detail = document.getElementById("cs-detail");
 
@@ -229,19 +229,7 @@
       const data = await api("/api/case-studies/" + encodeURIComponent(currentStudy().id) + "/" + encodeURIComponent(currentRun().id) + "/preview?path=" + encodeURIComponent(file.path));
       if (state.selectedFile !== file.path) return;
       body.replaceChildren();
-      if (data.type === "image") body.append(h("img", { src: fileUrl(file), alt: file.name }));
-      else if (data.type === "text") body.append(...[h("pre", { text: data.text }), data.truncated ? h("p", { class: "hint", text: "Showing the first part of the file." }) : null].filter(Boolean));
-      else if (data.type === "table") {
-        // DOM append() renders null as the text "null"; h() skips it, append() does not.
-        body.append(...[
-          data.note ? h("p", { class: "hint", text: data.note }) : null,
-          h("table", {}, [
-            h("thead", {}, h("tr", {}, data.columns.map((c) => h("th", { text: c, title: c })))),
-            h("tbody", {}, data.rows.map((r) => h("tr", {}, r.map((c) => h("td", { text: c, title: c }))))),
-          ]),
-          data.truncated ? h("p", { class: "hint", text: "Showing the first " + data.rows.length + " rows." }) : null,
-        ].filter(Boolean));
-      } else body.append(h("p", { class: "muted", text: data.message || "No preview." }));
+      body.append(...renderPreview(data, fileUrl(file), file.name));
     } catch (error) { body.textContent = error.message; }
   }
 
