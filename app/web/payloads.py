@@ -180,6 +180,10 @@ def file_kind(path: Path) -> str:
 
 
 def _table_preview(path: Path) -> Dict[str, Any]:
+    # The header, PREVIEW_ROWS rows to show, and one more: that last row is never shown,
+    # it is how we know the file goes on. Reading exactly header + PREVIEW_ROWS made
+    # `truncated` always False, so a 26 000-row table looked like a 100-row one.
+    wanted = PREVIEW_ROWS + 2
     suffix = path.suffix.lower()
     rows: List[List[str]] = []
     if suffix == ".xlsx":
@@ -187,17 +191,23 @@ def _table_preview(path: Path) -> Dict[str, Any]:
 
         workbook = load_workbook(path, read_only=True, data_only=True)
         sheet = workbook.worksheets[0]
-        for row in sheet.iter_rows(max_row=PREVIEW_ROWS + 1, values_only=True):
-            rows.append(["" if cell is None else str(cell) for cell in row])
+        for row in sheet.iter_rows(values_only=True):
+            cells = ["" if cell is None else str(cell) for cell in row]
+            # Formatting can extend a sheet with empty rows that would count as more data.
+            if any(cells):
+                rows.append(cells)
+                if len(rows) >= wanted:
+                    break
         workbook.close()
         note = f"Sheet “{sheet.title}”"
     else:
         delimiter = "\t" if suffix == ".tsv" else ","
         with open(path, newline="", encoding="utf-8", errors="replace") as handle:
-            for index, row in enumerate(csv.reader(handle, delimiter=delimiter)):
-                rows.append(row)
-                if index >= PREVIEW_ROWS:
-                    break
+            for row in csv.reader(handle, delimiter=delimiter):
+                if any(cell.strip() for cell in row):
+                    rows.append(row)
+                    if len(rows) >= wanted:
+                        break
         note = ""
     header, body = (rows[0], rows[1:]) if rows else ([], [])
     return {

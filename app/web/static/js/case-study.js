@@ -230,16 +230,17 @@
       if (state.selectedFile !== file.path) return;
       body.replaceChildren();
       if (data.type === "image") body.append(h("img", { src: fileUrl(file), alt: file.name }));
-      else if (data.type === "text") body.append(h("pre", { text: data.text }), data.truncated ? h("p", { class: "hint", text: "Showing the first part of the file." }) : null);
+      else if (data.type === "text") body.append(...[h("pre", { text: data.text }), data.truncated ? h("p", { class: "hint", text: "Showing the first part of the file." }) : null].filter(Boolean));
       else if (data.type === "table") {
-        body.append(
+        // DOM append() renders null as the text "null"; h() skips it, append() does not.
+        body.append(...[
           data.note ? h("p", { class: "hint", text: data.note }) : null,
           h("table", {}, [
             h("thead", {}, h("tr", {}, data.columns.map((c) => h("th", { text: c, title: c })))),
             h("tbody", {}, data.rows.map((r) => h("tr", {}, r.map((c) => h("td", { text: c, title: c }))))),
           ]),
           data.truncated ? h("p", { class: "hint", text: "Showing the first " + data.rows.length + " rows." }) : null,
-        );
+        ].filter(Boolean));
       } else body.append(h("p", { class: "muted", text: data.message || "No preview." }));
     } catch (error) { body.textContent = error.message; }
   }
