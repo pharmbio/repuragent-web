@@ -221,9 +221,13 @@ def _consecutive_repeats(messages: List[Any], signature: str) -> int:
 def _repeat_refusal(request, repeats: int) -> ToolMessage:
     '''The tool result that answers a call the guard would not run.
 
-    Phrased as a refusal with a way out, like `validate_brief` and `plan_update`: the
-    agent is told what was not done and what to do instead, as the newest thing in its
-    context rather than a rule in a system prompt it has already read past.
+    Phrased like `validate_brief` and `plan_update`: what was not done, why, and that the
+    way out is a different approach — delivered as the newest thing in the agent's context
+    rather than as a rule in a system prompt it has already read past. Deliberately short
+    and without suggestions. Which approach to try instead is the agent's to choose, and
+    it has its own tools and its brief to choose from; a list of hints here would be this
+    middleware doing the specialist's thinking for it, and would have to name tools that
+    not every agent holds.
 
     Parameters:
     ---------
@@ -237,20 +241,12 @@ def _repeat_refusal(request, repeats: int) -> ToolMessage:
 
     name = request.tool_call.get("name")
     logger.warning("Refused repeat #%d of %s", repeats + 1, name)
-    hint = (
-        "Call `reset_python_state` if the session state has gone stale, print one "
-        "intermediate value to see what the data actually looks like, or work on a "
-        "smaller piece of the problem."
-        if name == "python_executor"
-        else "Change the arguments, use a different tool, or proceed with what you have."
-    )
+    previous = "The previous one" if repeats == 1 else f"The previous {repeats}"
     return ToolMessage(
         content=(
             f"Refused: this is call {repeats + 1} of `{name}` with identical arguments, "
-            f"and it was not run. The previous {repeats} returned the same thing, so this "
-            f"one would too.\n\n{hint}\n\nIf you cannot make progress here, say so in "
-            "your reply and report what is blocking you — repeating the call will not "
-            "resolve it."
+            f"and it was not run. {previous} returned the same thing, so this one would "
+            "too. Try another approach."
         ),
         tool_call_id=request.tool_call["id"],
         name=name,
