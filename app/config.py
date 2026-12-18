@@ -135,7 +135,7 @@ OPENLLM_MODEL = "Qwen/Qwen3.8-27B"
 # until `RECURSION_LIMIT` kills the run. Observed once at 107 consecutive identical
 # `python_executor` calls, each generating exactly 171 tokens. Sampling is not a fix
 # for whatever made the agent retry — it is what stops the retry being forever.
-OPENLLM_TEMPERATURE = 0.7
+OPENLLM_TEMPERATURE = 1.0
 # Passed straight through to the serving stack on every call. The default turns
 # Qwen3's thinking mode off: left on, the `<think>` block arrives as ordinary
 # content and lands in the transcript and in the report. It is a vLLM chat-template
