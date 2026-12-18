@@ -214,6 +214,13 @@ EPISODE_EXTRACTION_MODEL = _role_model("EPISODE_EXTRACTION_MODEL")
 SOP_IMAGE_DESCRIPTION_MODEL = _role_model("SOP_IMAGE_DESCRIPTION_MODEL")
 SOP_EMBEDDING_MODEL = "bge-m3"
 
+# How many identical consecutive tool calls an agent may make before the next one is
+# refused instead of run (`RefuseRepeatedToolCalls`). 1 and 2 are a call and a retry,
+# which is legitimate after a transient failure; by 3 the agent has stopped choosing.
+# Observed before this existed: 22 byte-identical `python_executor` calls in one run and
+# 107 in another, each ending at RECURSION_LIMIT with nothing recorded. 0 disables it.
+TOOL_REPEAT_LIMIT = _int_env("TOOL_REPEAT_LIMIT", 3)
+
 # Counts every superstep across the graph and its sub-agents, so roughly two per
 # model+tool exchange. A plan-driven repurposing run delegates to three
 # specialists many times over; 100 truncated those mid-execution.
