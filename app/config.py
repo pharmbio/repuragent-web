@@ -128,13 +128,20 @@ OPENLLM_BASE_URL = "https://openllm.scilifelab.se/api"
 #                      and so looks healthy, while no agent here can use it.
 #   bge-m3             embeddings, 1024 dimensions. Not a chat model.
 OPENLLM_MODEL = "Qwen/Qwen3.8-27B"
-# The OpenAI reasoning models rejected a temperature; these take one. **Not 0.**
-# Greedy decoding makes a repeated tool call an absorbing state: a deterministic
-# tool returns what it returned last time, the additions to the prompt carry no new
-# information, the argmax does not move, and the agent re-sends the identical call
-# until `RECURSION_LIMIT` kills the run. Observed once at 107 consecutive identical
-# `python_executor` calls, each generating exactly 171 tokens. Sampling is not a fix
-# for whatever made the agent retry — it is what stops the retry being forever.
+# The OpenAI reasoning models rejected a temperature; these take one, and **not 0**.
+# At 0 a repeated tool call is an absorbing state: a deterministic tool returns what it
+# returned last time, the additions to the prompt carry no new information, the argmax
+# does not move, and the agent re-sends the identical call until `RECURSION_LIMIT` ends
+# the run — observed at 107 consecutive identical `python_executor` calls, each exactly
+# 171 output tokens.
+#
+# Raising it is not the cure, and measuring said so. Four completions of one prompt,
+# counting distinct outputs: at 0 with thinking off, 1 of 4; at 0.7 with thinking off,
+# still only 3 of 4, and a real run looped anyway for 22 identical calls. With thinking
+# left on it was 4 of 4 at *every* temperature, 0 included. The deliberation step is what
+# varies the output; temperature only widens an already-peaked distribution. So this is
+# a contributing setting, and `RefuseRepeatedToolCalls` is what actually bounds the
+# failure — see `OPENLLM_EXTRA_BODY` below and `TOOL_REPEAT_LIMIT`.
 OPENLLM_TEMPERATURE = 1.0
 # Passed straight through to the serving stack on every call. The default turns
 # Qwen3's thinking mode off: left on, the `<think>` block arrives as ordinary

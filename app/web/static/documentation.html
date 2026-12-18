@@ -34,6 +34,7 @@
       <a href="#memory">Memory</a>
       <a href="#local">Local version</a>
       <a href="#guide">Using it well</a>
+      <a href="#versions">Release history</a>
       <a href="#contact">Contact</a>
     </nav>
     <article class="doc">
@@ -65,6 +66,19 @@
         <img src="/static/img/agent_architecture.png" alt="Diagram of the planning, supervisor, specialist and report agents" width="520">
         <figcaption>Architecture of the agent system.</figcaption>
       </figure>
+
+      <h3>The models behind the agents</h3>
+      <p>Every agent above, and every classifier, judge and summariser behind them, runs on an open-weight model served by <a href="https://openllm.scilifelab.se/" target="_blank" rel="noopener noreferrer">SciLifeLab's Open LLM service</a>.</p>
+      <table>
+        <thead><tr><th>Role</th><th>Model</th></tr></thead>
+        <tbody>
+          <tr><td>Planning, supervisor, research, prediction, data and report agents</td><td class="mono">Qwen/Qwen3.8-27B</td></tr>
+          <tr><td>Task classifier, plan approval judge, context summary, episode extraction</td><td class="mono">Qwen/Qwen3.8-27B</td></tr>
+          <tr><td>Figure descriptions, written when the SOP index is built</td><td class="mono">Qwen/Qwen3.8-27B</td></tr>
+          <tr><td>SOP index embeddings</td><td class="mono">bge-m3</td></tr>
+          <tr><td>Episodic memory embeddings</td><td class="mono">all-MiniLM-L6-v2</td></tr>
+        </tbody>
+      </table>
 
       <h2 id="tools">Tools in the system</h2>
       <h3>Planning agent</h3>
@@ -206,6 +220,18 @@ flowchart LR
       <p>You can approve the plan as it stands, or write what should change and send it. You can also approve with conditions, for example <em>go ahead, but only drugs in phase 3 or later</em>. Stop ends a run at the next safe point; finished work is kept and your next message continues from there.</p>
       <h3>Files and retention</h3>
       <p>Uploads and generated files belong to the conversation that made them. Download any file from the Files tab. Files are removed once they pass the retention window set by the operator (two days by default), so download what you need to keep.</p>
+
+      <h2 id="versions">Release history</h2>
+      <p>This site runs version 3.0.</p>
+      <table>
+        <thead><tr><th>Version</th><th>What changed</th></tr></thead>
+        <tbody>
+          <tr><td><span class="mono">1.0</span></td><td>Research prototype, on a basic supervisor architecture: one supervisor delegating to the research, prediction and data specialists.</td></tr>
+          <tr><td><span class="mono">2.0</span></td><td>Research prototype with the communication protocol and context management rewritten. A specialist is context-isolated and works from a written brief, each role is given its own view of the conversation, and progress is recorded in <code>plan.md</code> instead of in prose.</td></tr>
+          <tr><td><span class="mono">2.1</span></td><td>The interface rebuilt as the professional web application you are reading: accounts, per-conversation files, and the Summary, Detail trace and Files views.</td></tr>
+          <tr><td><span class="mono">3.0</span> (current)</td><td>Every model, chat and embedding, migrated to the Open LLM service hosted by SciLifeLab. See <a href="#agents">the models behind the agents</a>.</td></tr>
+        </tbody>
+      </table>
 
       <h2 id="contact">Contact</h2>
       <p><strong>Forgot your password?</strong> Password resets are handled by hand. Email the address below from the account you registered with, and I will reset it.</p>
