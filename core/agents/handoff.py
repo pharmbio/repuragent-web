@@ -288,7 +288,7 @@ def handoff_messages(
     else. So an update of only the brief leaves the parent holding a `ToolMessage`
     whose `AIMessage` — the one carrying the `transfer_to_<agent>` `tool_call` — was
     never written anywhere the parent can see. Every later model call then ships a
-    `tool` message answering a call that is not in the list, and OpenAI rejects the
+    `tool` message answering a call that is not in the list, and the API rejects the
     request outright:
 
         Invalid parameter: messages with role 'tool' must be a response to a
@@ -319,7 +319,7 @@ def handoff_messages(
     # A parallel call — `plan_update` alongside the handoff, or two handoffs at once —
     # is the mirror-image failure: the sibling `ToolMessage`s are written into the
     # abandoned inner graph, so propagating the `AIMessage` whole would leave *their*
-    # `tool_call`s unanswered and OpenAI would reject that instead. Only the call this
+    # `tool_call`s unanswered and the API would reject that instead. Only the call this
     # brief answers survives; the supervisor can make the others again. Under the
     # Responses API each call is also a `function_call` block in `content`, which is
     # sent regardless of `tool_calls`, so `keep_tool_calls` removes it there too.

@@ -26,11 +26,10 @@ from langchain_community.vectorstores import Chroma
 from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from app.config import OPENAI_API_KEY
-from backend.utils.openai_chat import build_chat_model
+from backend.utils.embeddings import build_embeddings
+from backend.utils.chat_models import build_chat_model
 from backend.sop_rag.config import (
     BM25_CORPUS_PATH,
     CHILD_SPLITTER_CONFIG,
@@ -452,7 +451,7 @@ def build_parent_documents(
 def open_vectorstore(embeddings: Any = None) -> Chroma:
     '''Open (or create) the Chroma collection the child vectors live in.'''
     if embeddings is None:
-        embeddings = OpenAIEmbeddings(model=EMBEDDING_MODEL, api_key=OPENAI_API_KEY)
+        embeddings = build_embeddings(EMBEDDING_MODEL)
     return Chroma(
         collection_name=COLLECTION_NAME,
         embedding_function=embeddings,
@@ -469,7 +468,7 @@ def build_retriever(embeddings: Any = None) -> ParentDocumentRetriever:
 
     Parameters:
     ---------
-    embeddings (Embeddings): the embedding function, defaulting to the configured OpenAI model.
+    embeddings (Embeddings): the embedding function, defaulting to the configured model.
 
     Returns:
     ----------
@@ -622,7 +621,7 @@ def run_indexer(
     describe_images (boolean): describe figures with an LLM, the indexer's only model cost.
     strategy (str): override the configured `unstructured` strategy.
     dry_run (boolean): report what would change and write nothing.
-    embeddings (Embeddings): the embedding function, defaulting to the configured OpenAI model.
+    embeddings (Embeddings): the embedding function, defaulting to the configured model.
 
     Returns:
     ----------

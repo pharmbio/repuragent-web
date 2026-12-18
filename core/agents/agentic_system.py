@@ -54,7 +54,7 @@ from app.config import (
     logger,
 )
 from backend.utils import plan_store
-from backend.utils.openai_chat import build_chat_model
+from backend.utils.chat_models import build_chat_model
 from core.agents.agents import (
     build_data_agent,
     build_planning_agent,

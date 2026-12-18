@@ -8,6 +8,7 @@ module for `logger` too — it configures logging exactly once.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import secrets
@@ -49,6 +50,23 @@ def _float_env(name: str, default: float) -> float:
         return default
 
 
+def _json_env(name: str, default: dict) -> dict:
+    """A JSON object from the environment, falling back to `default` when unusable."""
+
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        logging.getLogger("repuragent").warning("%s is not valid JSON; using the default.", name)
+        return default
+    if not isinstance(parsed, dict):
+        logging.getLogger("repuragent").warning("%s must be a JSON object; using the default.", name)
+        return default
+    return parsed
+
+
 # Silences the tokenizers fork warning that HuggingFace emits under uvicorn.
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
@@ -71,13 +89,54 @@ DOCS_URL = os.environ.get("DOCS_URL", "https://repuragent.readthedocs.io/")
 
 # --- Credentials --------------------------------------------------------------
 
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 DATABASE_URL = os.environ.get("DATABASE_URL")
 
-if not OPENAI_API_KEY:
-    # Previously this defaulted to the placeholder 'sk-***', which turned a
-    # missing key into an authentication error from OpenAI several layers deep.
-    logger.warning("OPENAI_API_KEY is not set; model calls will fail.")
+# --- LLM service --------------------------------------------------------------
+# Every model — chat and embedding — is served by SciLifeLab's Open LLM service:
+# an OpenAI-*compatible* Chat Completions endpoint in front of open-weight models.
+# There is no OpenAI account behind this app any more, and no `OPENAI_API_KEY`.
+#
+# "OpenAI-compatible" is the wire protocol, not the vendor: `langchain-openai` is
+# still the client, and `openai` is still a dependency, because that is the SDK the
+# endpoint speaks. Two things that protocol does *not* carry here:
+#
+# * No `/responses` route — a request there is answered `405 Method Not Allowed`,
+#   so this app is on Chat Completions and `AIMessage.content` is a plain string.
+#   Conversations checkpointed before the move still hold Responses-shaped content
+#   (`reasoning` / `function_call` blocks), and every reader in `core/agents/context.py`
+#   still handles both: old threads keep working.
+# * No server-side reasoning to replay, which is what `store=False` plus encrypted
+#   reasoning used to buy. Thinking is turned off instead, in `OPENLLM_EXTRA_BODY`.
+
+OPENLLM_BASE_URL = os.environ.get("OPENLLM_BASE_URL", "https://openllm.scilifelab.se/api")
+OPENLLM_API_KEY = os.environ.get("OPENLLM_API_KEY")
+# Every chat role falls back to this one. Ids served at the time of writing, each
+# checked against the endpoint:
+#   Qwen/Qwen3.8-27B   262k context, tool calls, structured output, multimodal.
+#   Qwen3-235B-A22B    tool calls and structured output, slower, *not* multimodal
+#                      despite what the service's own metadata claims — so it cannot
+#                      be SOP_IMAGE_DESCRIPTION_MODEL.
+#   Mistral-Large-3-675B-Instruct-2512-NVFP4
+#                      tool calls, but only with OPENLLM_EXTRA_BODY={} (see below).
+#   gemma3-27b         multimodal, but emits no tool calls at all: it answers chat
+#                      and so looks healthy, while no agent here can use it.
+#   bge-m3             embeddings, 1024 dimensions. Not a chat model.
+OPENLLM_MODEL = os.environ.get("OPENLLM_MODEL", "Qwen/Qwen3.8-27B")
+# The OpenAI reasoning models rejected a temperature; these take one.
+OPENLLM_TEMPERATURE = _float_env("OPENLLM_TEMPERATURE", 0.0)
+# Passed straight through to the serving stack on every call. The default turns
+# Qwen3's thinking mode off: left on, the `<think>` block arrives as ordinary
+# content and lands in the transcript and in the report. It is a vLLM chat-template
+# argument and not universal — Mistral-Large refuses it outright (*"chat_template is
+# not supported for Mistral tokenizers"*), so that model needs `OPENLLM_EXTRA_BODY={}`.
+OPENLLM_EXTRA_BODY = _json_env(
+    "OPENLLM_EXTRA_BODY", {"chat_template_kwargs": {"enable_thinking": False}}
+)
+
+if not OPENLLM_API_KEY:
+    # Previously the OpenAI key defaulted to the placeholder 'sk-***', which turned a
+    # missing key into an authentication error from the provider several layers deep.
+    logger.warning("OPENLLM_API_KEY is not set; model calls will fail.")
 
 # --- Filesystem ---------------------------------------------------------------
 
@@ -99,25 +158,49 @@ DEMO_THREADS_FILE = MEMORY_ROOT / "demo_threads.json"
 MODELS_ROOT = Path(os.environ.get("MODELS_ROOT", REPO_ROOT / "models")).resolve()
 
 # --- Models -------------------------------------------------------------------
-# One knob per role. The planner and the data agent do the hardest reasoning; the
-# routers and judges are single-decision calls and run on a smaller model.
-# Every one of them is called through the Responses API (`backend/utils/openai_chat.py`).
-# gpt-5-mini and gpt-5-nano were retired; gpt-6-luna replaces them.
+# One knob per role, each falling back to OPENLLM_MODEL. The split that used to be
+# here — the planner and the data agent on the strongest model, the routers and
+# judges on a cheaper one — is gone with the OpenAI tiers: the service prices
+# nothing per token, so there is no reason to route a role to a weaker model. Set a
+# role's variable to override it, which is how one role goes on another served id.
+# Every one of them is built by `backend/utils/chat_models.py`.
 
-PLANNING_MODEL = os.environ.get("PLANNING_MODEL", "gpt-5.2-2025-12-11")
-SUPERVISOR_MODEL = os.environ.get("SUPERVISOR_MODEL", "gpt-5.2-2025-12-11")
-DATA_MODEL = os.environ.get("DATA_MODEL", "gpt-5.2-2025-12-11")
-RESEARCH_MODEL = os.environ.get("RESEARCH_MODEL", "gpt-6-luna")
-PREDICTION_MODEL = os.environ.get("PREDICTION_MODEL", "gpt-6-luna")
-REPORT_MODEL = os.environ.get("REPORT_MODEL", "gpt-6-luna")
-TASK_CLASSIFIER_MODEL = os.environ.get("TASK_CLASSIFIER_MODEL", "gpt-6-luna")
-APPROVAL_JUDGE_MODEL = os.environ.get("APPROVAL_JUDGE_MODEL", "gpt-6-luna")
-CONTEXT_SUMMARY_MODEL = os.environ.get("CONTEXT_SUMMARY_MODEL", "gpt-5.2-2025-12-11")
-EPISODE_EXTRACTION_MODEL = os.environ.get("EPISODE_EXTRACTION_MODEL", "gpt-4o-mini-2024-07-18")
 
-# SOP indexing
-SOP_IMAGE_DESCRIPTION_MODEL = os.environ.get("SOP_IMAGE_DESCRIPTION_MODEL", "gpt-6-luna")
-SOP_EMBEDDING_MODEL = os.environ.get("SOP_EMBEDDING_MODEL", "text-embedding-3-large")
+def _role_model(name: str) -> str:
+    """The model id for one role: its own variable, else OPENLLM_MODEL.
+
+    Parameters:
+    ---------
+    name (str): the environment variable for this role, e.g. `PLANNING_MODEL`.
+
+    Returns:
+    ----------
+    model_id (str): the model id this role is built with.
+    """
+
+    override = os.environ.get(name)
+    return override.strip() if override and override.strip() else OPENLLM_MODEL
+
+
+PLANNING_MODEL = _role_model("PLANNING_MODEL")
+SUPERVISOR_MODEL = _role_model("SUPERVISOR_MODEL")
+DATA_MODEL = _role_model("DATA_MODEL")
+RESEARCH_MODEL = _role_model("RESEARCH_MODEL")
+PREDICTION_MODEL = _role_model("PREDICTION_MODEL")
+REPORT_MODEL = _role_model("REPORT_MODEL")
+TASK_CLASSIFIER_MODEL = _role_model("TASK_CLASSIFIER_MODEL")
+APPROVAL_JUDGE_MODEL = _role_model("APPROVAL_JUDGE_MODEL")
+CONTEXT_SUMMARY_MODEL = _role_model("CONTEXT_SUMMARY_MODEL")
+EPISODE_EXTRACTION_MODEL = _role_model("EPISODE_EXTRACTION_MODEL")
+
+# SOP indexing. The description model reads page images, so it has to be a served
+# model that is genuinely multimodal — which `Qwen3-235B-A22B` is not, whatever the
+# service's metadata says. The embedding model is `bge-m3`, and the index committed
+# in `persistence/` is built with it: `COLLECTION_NAME` carries the model id and the
+# indexer refuses a manifest naming a different one, so changing this means
+# `python -m backend.sop_rag.sop_indexer --rebuild` rather than a silent mismatch.
+SOP_IMAGE_DESCRIPTION_MODEL = _role_model("SOP_IMAGE_DESCRIPTION_MODEL")
+SOP_EMBEDDING_MODEL = os.environ.get("SOP_EMBEDDING_MODEL", "bge-m3")
 
 # Counts every superstep across the graph and its sub-agents, so roughly two per
 # model+tool exchange. A plan-driven repurposing run delegates to three
