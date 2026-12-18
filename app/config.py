@@ -108,8 +108,14 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 # * No server-side reasoning to replay, which is what `store=False` plus encrypted
 #   reasoning used to buy. Thinking is turned off instead, in `OPENLLM_EXTRA_BODY`.
 
-OPENLLM_BASE_URL = os.environ.get("OPENLLM_BASE_URL", "https://openllm.scilifelab.se/api")
+# The key is the one thing that cannot be written down here, so it is the only thing
+# `.env` carries. The base URL, the model ids and the temperature are constants below
+# rather than `os.environ.get` with a default, because a default that `.env` also sets
+# is two sources of truth and the file silently wins. `OPENLLM_EXTRA_BODY` stays
+# environment-readable: it is the escape hatch for a model that rejects the default.
 OPENLLM_API_KEY = os.environ.get("OPENLLM_API_KEY")
+
+OPENLLM_BASE_URL = "https://openllm.scilifelab.se/api"
 # Every chat role falls back to this one. Ids served at the time of writing, each
 # checked against the endpoint:
 #   Qwen/Qwen3.8-27B   262k context, tool calls, structured output, multimodal.
@@ -121,9 +127,15 @@ OPENLLM_API_KEY = os.environ.get("OPENLLM_API_KEY")
 #   gemma3-27b         multimodal, but emits no tool calls at all: it answers chat
 #                      and so looks healthy, while no agent here can use it.
 #   bge-m3             embeddings, 1024 dimensions. Not a chat model.
-OPENLLM_MODEL = os.environ.get("OPENLLM_MODEL", "Qwen/Qwen3.8-27B")
-# The OpenAI reasoning models rejected a temperature; these take one.
-OPENLLM_TEMPERATURE = _float_env("OPENLLM_TEMPERATURE", 0.0)
+OPENLLM_MODEL = "Qwen/Qwen3.8-27B"
+# The OpenAI reasoning models rejected a temperature; these take one. **Not 0.**
+# Greedy decoding makes a repeated tool call an absorbing state: a deterministic
+# tool returns what it returned last time, the additions to the prompt carry no new
+# information, the argmax does not move, and the agent re-sends the identical call
+# until `RECURSION_LIMIT` kills the run. Observed once at 107 consecutive identical
+# `python_executor` calls, each generating exactly 171 tokens. Sampling is not a fix
+# for whatever made the agent retry — it is what stops the retry being forever.
+OPENLLM_TEMPERATURE = 0.7
 # Passed straight through to the serving stack on every call. The default turns
 # Qwen3's thinking mode off: left on, the `<think>` block arrives as ordinary
 # content and lands in the transcript and in the report. It is a vLLM chat-template
@@ -200,7 +212,7 @@ EPISODE_EXTRACTION_MODEL = _role_model("EPISODE_EXTRACTION_MODEL")
 # indexer refuses a manifest naming a different one, so changing this means
 # `python -m backend.sop_rag.sop_indexer --rebuild` rather than a silent mismatch.
 SOP_IMAGE_DESCRIPTION_MODEL = _role_model("SOP_IMAGE_DESCRIPTION_MODEL")
-SOP_EMBEDDING_MODEL = os.environ.get("SOP_EMBEDDING_MODEL", "bge-m3")
+SOP_EMBEDDING_MODEL = "bge-m3"
 
 # Counts every superstep across the graph and its sub-agents, so roughly two per
 # model+tool exchange. A plan-driven repurposing run delegates to three
